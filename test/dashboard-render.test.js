@@ -13,6 +13,9 @@ function scrapeFixture(file, url) {
 }
 const settle = () => new Promise((r) => setTimeout(r, 300));
 
+const storageListeners = [];
+const fireStorage = (changes, area) => storageListeners.forEach((fn) => fn(changes, area));
+
 // Each test sets up its own environment (shared and created once), so either can run alone.
 let envPromise;
 function setupEnv() {
@@ -25,7 +28,10 @@ function setupEnv() {
     Chart.configs = [];
     Chart.defaults = {};
     Object.assign(globalThis, { window: w, document: w.document, location: w.location, Chart, confirm: () => true });
-    globalThis.chrome = { runtime: { getManifest: () => ({ version: '0.2.1' }), sendMessage: async () => {} } };
+    globalThis.chrome = {
+      runtime: { getManifest: () => ({ version: '0.2.1' }), sendMessage: async () => {} },
+      storage: { onChanged: { addListener: (fn) => storageListeners.push(fn) } },
+    };
     w.Chart = Chart;
     return w;
   })();
@@ -285,4 +291,43 @@ test('old-shaped data renders cleanly: no $0, no NaN, note shown, sold out and m
     assert.match(doc.querySelector('#shows .detail .move-error').textContent, /Could not move/);
   } finally { console.error = origErr; }
   assert.deepEqual(errors, []);
+});
+
+// A price check runs in the popup; the charts page, already open, redraws when it finishes.
+test('the page redraws itself when a price check finishes', async () => {
+  const w = await setupEnv();
+  await loadDashboard();
+  const doc = w.document;
+  w.location.hash = '';
+  await settle();
+  const day = 86400000;
+  const { show } = await store.watchShow({ eventId: 'live1', url: 'https://www.stubhub.com/x/event/777', name: 'Live', venue: 'Red Rocks', city: 'Morrison', startsAt: new Date(Date.now() + 20 * day).toISOString() });
+  const titles = () => [...doc.querySelectorAll('#shows .group-title')].map((e) => e.textContent);
+
+  fireStorage({ 'capture:5': { newValue: { state: 'running' } } }, 'session');
+  fireStorage({ 'capture:5': { newValue: { state: 'done', showId: show.id } } }, 'local');
+  await settle();
+  assert.ok(!titles().includes('Live · Red Rocks'), 'no redraw while running or for other storage');
+
+  fireStorage({ 'capture:5': { newValue: { state: 'done', showId: show.id } } }, 'session');
+  await settle();
+  assert.ok(titles().includes('Live · Red Rocks'));
+
+  // On the show page, an open "All listings" table stays open and shows the new check.
+  const L = (id, c) => ({ listingId: id, section: '101', zone: 'Lower', row: '1', seats: '1-2', ticketCount: 2, priceCents: c, tags: [] });
+  await store.saveSnapshot({ showId: show.id, takenAt: new Date(Date.now() - day).toISOString(), quantity: 2, listings: [L('a', 10000)] });
+  w.location.hash = `#show=${show.id}`;
+  await settle();
+  const before = doc.querySelector('#shows details.all-listings');
+  before.open = true;
+  before.dispatchEvent(new w.Event('toggle'));
+  await store.saveSnapshot({ showId: show.id, takenAt: new Date().toISOString(), quantity: 2, listings: [L('a', 10000), L('z', 43210)] });
+  fireStorage({ 'capture:5': { newValue: { state: 'done', showId: show.id } } }, 'session');
+  await settle();
+  const after = doc.querySelector('#shows details.all-listings');
+  assert.notEqual(after, before, 'page was redrawn');
+  assert.equal(after.open, true);
+  assert.match(after.textContent, /\$432/);
+  w.location.hash = '';
+  await settle();
 });

@@ -167,6 +167,7 @@ const changeEl = (cents, tone) => {
 };
 
 let openDetail = null; // {showId, key}: the group detail open on the show page
+let listingsOpenFor = null; // show id whose "All listings" table is open, kept open across redraws
 
 /** Destroy any charts drawn inside host (the detail panel is redrawn without a full render). */
 function destroyChartsIn(host) {
@@ -408,7 +409,11 @@ function renderShow(show, snaps, allShows) {
   host.append(chartCard);
 
   const tableHost = el('div');
-  host.append(el('details', { class: 'card all-listings' }, el('summary', {}, 'All listings (latest check)'), tableHost));
+  const listingsOpen = listingsOpenFor === show.id ? { open: '' } : {};
+  host.append(el('details', {
+    class: 'card all-listings', ...listingsOpen,
+    ontoggle: (ev) => { if (ev.target.open) listingsOpenFor = show.id; else if (listingsOpenFor === show.id) listingsOpenFor = null; },
+  }, el('summary', {}, 'All listings (latest check)'), tableHost));
   renderTable(show, withLevels(show, snaps, allShows), tableHost);
 }
 
@@ -479,7 +484,7 @@ async function render() {
   renderCompare(items);
 
   $('reminder-on').checked = !!settings.reminderOn;
-  $('reminder-time').value = settings.reminderTime;
+  if (document.activeElement !== $('reminder-time')) $('reminder-time').value = settings.reminderTime; // don't undo an edit in progress
   $('last-export').textContent = settings.lastExportAt ? `Last export: ${new Date(settings.lastExportAt).toLocaleString()}` : 'You have not exported yet.';
 }
 
@@ -547,5 +552,11 @@ $('import-file').addEventListener('change', async (ev) => {
 });
 
 window.addEventListener('hashchange', () => render().catch(console.error));
+// Redraw when a price check finishes (the popup's check reports through session storage).
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'session') return;
+  const done = Object.entries(changes).some(([k, c]) => k.startsWith('capture:') && c.newValue && c.newValue.state === 'done');
+  if (done) render().catch(console.error);
+});
 $('version').textContent = chrome.runtime.getManifest().version;
 render().catch((e) => { console.error(e); $('empty').hidden = false; $('empty').textContent = `Could not load data: ${e.message}`; });

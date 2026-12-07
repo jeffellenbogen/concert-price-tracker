@@ -58,7 +58,7 @@ npm test                  # Node 24 or newer
 node tools/make-icon.js   # regenerate extension/icons/
 ```
 
-`docs/notes/stubhub-page.md` describes what the page reader looks for. The version is in `extension/manifest.json` (currently 0.2.2) and shows at the bottom of the charts page.
+`docs/notes/stubhub-page.md` describes what the page reader looks for. The version is in `extension/manifest.json` (currently 0.2.3) and shows at the bottom of the charts page.
 
 ## License
 
