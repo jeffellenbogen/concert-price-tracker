@@ -95,4 +95,13 @@ table.sections td:last-child { text-align: right; }
 details.all-listings summary { cursor: pointer; color: var(--muted); }
 details.all-listings[open] summary { margin-bottom: 8px; }
 [hidden] { display: none !important; }
+#compare-picks { margin: 8px 0 4px; }
+.chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
+.chips-label { color: var(--muted); font-size: 12px; min-width: 52px; }
+.chip { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-size: 12.5px; cursor: pointer; }
+.chip:hover { border-color: var(--gold); }
+.chip:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.chip.on { background: #4d2440; border-color: var(--gold); color: var(--text); }
+.chip .swatch { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--chip); }
+.chip.on .swatch { background: var(--chip); }
 @media (max-width: 480px) { .chart-box { height: 220px; } main { padding: 10px 8px 4px; } .cell { padding: 6px 7px; } .cell .median { font-size: 16px; } .grid .level { font-size: 12px; } }

@@ -331,3 +331,90 @@ test('the page redraws itself when a price check finishes', async () => {
   w.location.hash = '';
   await settle();
 });
+
+// Rows with different numbers of boxes must not wrap into each other: each level label sits in
+// column 1 of its own row, and its boxes sit in that row from column 2 on.
+test('grid rows stay aligned when one row has an extra box', async () => {
+  const w = await setupEnv();
+  await loadDashboard();
+  const doc = w.document;
+  const arena = scrapeFixture('seated-arena.html', 'https://www.stubhub.com/sample-band-new-york-tickets-1-9-2027/event/900296317?quantity=2');
+  const { show } = await store.watchShow({ eventId: 'align1', url: 'https://www.stubhub.com/x/event/align1', name: 'Sample Band', venue: 'Example Arena', city: 'New York', startsAt: new Date(Date.now() + 25 * 86400000).toISOString() });
+  await store.updateShow(show.id, { seatMap: arena.seatMap, seatMapAt: new Date().toISOString() });
+  const listings = arena.items.map(normalizeListing);
+  listings.push({ ...listings[0], listingId: 'x299', section: '299', priceCents: 50000 }); // Middle, not on the map
+  await store.saveSnapshot({ showId: show.id, takenAt: new Date().toISOString(), quantity: 2, listings });
+  w.location.hash = `#show=${show.id}`;
+  await settle();
+
+  const style = (e) => e.getAttribute('style') || '';
+  const kids = [...doc.querySelector('#shows .grid').children];
+  const counts = new Map();
+  let row = 0, col = 0, level = null;
+  for (const e of kids) {
+    if (e.classList.contains('level')) {
+      row += 1; col = 2; level = e.textContent;
+      assert.match(style(e), new RegExp(`grid-row: ${row};.*grid-column: 1;`), `${level} label`);
+      counts.set(level, 0);
+    } else {
+      assert.match(style(e), new RegExp(`grid-row: ${row};`), `${level} box in its row`);
+      assert.match(style(e), new RegExp(`grid-column: ${col}( / span \\d+)?;`), `${level} box column`);
+      col += 1;
+      counts.set(level, counts.get(level) + 1);
+    }
+  }
+  const sizes = new Set([...counts.values()].filter((n) => n > 1));
+  assert.ok(sizes.size > 1, `rows differ in length: ${JSON.stringify([...counts])}`);
+  w.location.hash = '';
+  await settle();
+});
+
+// Home rows round to whole dollars like the grid: a median between two prices isn't shown as "$2,417.5".
+test('home row prices are whole dollars', async () => {
+  const w = await setupEnv();
+  await loadDashboard();
+  const doc = w.document;
+  const { show } = await store.watchShow({ eventId: 'round1', url: 'https://www.stubhub.com/x/event/round1', name: 'Rounding', venue: 'Somewhere', city: 'X', startsAt: new Date(Date.now() + 10 * 86400000).toISOString() });
+  const L = (id, c) => ({ listingId: id, section: '101', zone: 'Lower', row: '1', seats: '1-2', ticketCount: 2, priceCents: c, tags: [] });
+  await store.saveSnapshot({ showId: show.id, takenAt: new Date().toISOString(), quantity: 2, listings: [L('a', 241700), L('b', 241800)] });
+  w.location.hash = '#show=none';
+  await settle();
+  w.location.hash = '';
+  await settle();
+  const row = [...doc.querySelectorAll('#shows a.show-row')].find((a) => a.getAttribute('href') === `#show=${show.id}`);
+  assert.match(row.textContent, /Median\$2,418/);
+  assert.doesNotMatch(row.textContent, /\$2,417\.5/);
+});
+
+// Home compare chart: chips pick the shows and ticket types; picks are saved.
+test('compare chart: show and ticket-type chips pick the lines', async () => {
+  const w = await setupEnv();
+  await loadDashboard();
+  const doc = w.document;
+  w.location.hash = '#show=none';
+  await settle();
+  w.location.hash = '';
+  await settle();
+  const labels = () => Chart.configs.filter((c) => c.id === 'compare-chart').at(-1).cfg.data.datasets.map((d) => d.label);
+  const chips = (group) => [...doc.querySelectorAll(`#compare-picks [aria-label="${group}"] .chip`)];
+  const onText = (group) => chips(group).filter((c) => c.getAttribute('aria-pressed') === 'true').map((c) => c.textContent);
+
+  assert.deepEqual(onText('Tickets'), ['All seats']);
+  assert.ok(chips('Tickets').some((c) => c.textContent === 'Floor GA'), 'Pit General Admission shows up as Floor GA');
+  assert.ok(labels().length > 0 && labels().every((l) => l.endsWith(' · All seats')));
+
+  chips('Tickets').find((c) => c.textContent === 'Lower').click();
+  await settle();
+  assert.deepEqual(onText('Tickets'), ['All seats', 'Lower']);
+  assert.ok(labels().some((l) => l.endsWith(' · Lower')));
+  assert.deepEqual((await store.getSettings()).compareTypes, ['All seats', 'Lower']);
+
+  // Finished shows start off; turning every show off leaves a hint instead of a chart.
+  assert.ok(chips('Shows').some((c) => c.getAttribute('aria-pressed') === 'false'));
+  let on;
+  while ((on = chips('Shows').find((c) => c.getAttribute('aria-pressed') === 'true'))) { on.click(); await settle(); }
+  assert.equal(doc.getElementById('compare-empty').hidden, false);
+  assert.match(doc.getElementById('compare-empty').textContent, /Pick at least one show/);
+  assert.equal(doc.getElementById('compare-chart').parentElement.hidden, true);
+  assert.ok(Object.values((await store.getSettings()).compareShowPicks).every((v) => v === false));
+});

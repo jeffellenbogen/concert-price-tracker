@@ -2,11 +2,11 @@
 import { getShows, getSnapshots, updateShow, removeShow, getSettings, saveSettings, exportParts, importAll } from './lib/store.js';
 import { zoneSeries, compareShows } from './lib/series.js';
 import { localDateKey } from './lib/due.js';
-import { LEVELS, prepareMap, groupFor, mapForShow } from './lib/groups.js';
+import { LEVELS, SEAT_TYPES, seatTypesFor, prepareMap, groupFor, mapForShow } from './lib/groups.js';
 import { eventLink } from './lib/capture.js';
 import { isPlaceholder, groupSeries } from './lib/stats.js';
 import {
-  gapRanges, sortRows, needsExportNudge, groupRuns, splitFinished, showSummary, latestRows, compareLabel, compareDash,
+  gapRanges, sortRows, needsExportNudge, groupRuns, splitFinished, showSummary, latestRows, compareLabel, compareDash, compareShowOn, shortDate,
   gridModel, tierModel, tierGroupOf, moveTargets, sectionRows, latestAndPrev, listingsOf,
 } from './lib/dashboard-logic.js';
 
@@ -48,7 +48,7 @@ function baseOptions({ yTitle, yFmt, ranges, xTitle = 'Days until show' }) {
     parsing: false,
     interaction: { mode: 'nearest', intersect: false },
     scales: {
-      x: { type: 'linear', reverse: true, title: { display: true, text: xTitle }, ticks: { callback: (v) => Math.round(v) } },
+      x: { type: 'linear', reverse: true, title: { display: true, text: xTitle }, ticks: { callback: (v) => (Math.abs(v - Math.round(v)) < 1e-6 ? Math.round(v) : '') } },
       y: { beginAtZero: false, title: { display: true, text: yTitle }, ticks: { callback: yFmt } },
     },
     plugins: {
@@ -135,8 +135,8 @@ function showRow(show, snaps) {
       el('strong', {}, fmtDate(show.startsAt)),
       el('span', { class: 'sub' }, `${days}${show.status === 'paused' ? ' \u00b7 paused' : show.status === 'finished' ? ' \u00b7 finished' : ''}`)),
     el('div', { class: 'stats' },
-      stat('Low', money(s.lowCents), deltaEl(s.lowDeltaCents)),
-      stat('Median', money(s.medianCents), deltaEl(s.medianDeltaCents)),
+      stat('Low', price(s.lowCents), deltaEl(s.lowDeltaCents)),
+      stat('Median', price(s.medianCents), deltaEl(s.medianDeltaCents)),
       stat(s.layout === 'tiers' ? 'Areas' : 'Listings', s.layout === 'tiers' ? String(s.listings) : `${s.listings}${flow}`)),
     el('div', { class: 'sub checked' }, s.lastTakenAt ? `Checked ${new Date(s.lastTakenAt).toLocaleString()}` : 'Not checked yet'));
   // The StubHub link sits beside the row link, not inside it (links can't nest).
@@ -222,15 +222,18 @@ function gridCellEl(c, onOpen) {
 function renderGrid(model, onOpen) {
   const cols = Math.max(1, ...model.rows.map((r) => r.cells.length));
   const grid = el('div', { class: 'grid', style: `grid-template-columns: minmax(56px, auto) repeat(${cols}, minmax(96px, 1fr))` });
-  for (const row of model.rows) {
-    grid.append(el('div', { class: 'level' }, row.level));
+  // Place every label and box explicitly: rows have different numbers of boxes, and auto-placement
+  // would wrap a long row's last box into the next row and push its label out of column 1.
+  model.rows.forEach((row, i) => {
+    const r = i + 1;
+    grid.append(el('div', { class: 'level', style: `grid-row: ${r}; grid-column: 1;` }, row.level));
     const merged = row.cells.length === 1 && row.cells[0].view === 'All';
-    for (const c of row.cells) {
+    row.cells.forEach((c, j) => {
       const e = gridCellEl(c, onOpen);
-      if (merged) e.style.gridColumn = `span ${cols}`;
+      e.setAttribute('style', `grid-row: ${r}; grid-column: ${j + 2}${merged ? ` / span ${cols}` : ''};`);
       grid.append(e);
-    }
-  }
+    });
+  });
   return el('div', { class: 'grid-wrap' }, grid);
 }
 
@@ -431,19 +434,73 @@ function levelSeries(show, snaps, allShows) {
   return zoneSeries(mapped, show.startsAt, show.quantity);
 }
 
-function renderCompare(items) {
-  $('compare-section').hidden = items.length < 2;
-  if (items.length < 2) return;
-  const baseline = Number($('baseline').value);
-  const lines = compareShows(items, baseline);
+/** Per-show series by ticket type for the home compare chart ('All seats' plus Floor GA/seated and levels). */
+function typeSeries(show, snaps, allShows) {
+  const mapped = withLevels(show, snaps, allShows)
+    .map((sn) => ({ ...sn, listings: sn.listings.filter((l) => !isPlaceholder(l) && l.priceCents != null) }));
+  return zoneSeries(mapped, show.startsAt, show.quantity, (l) => seatTypesFor(l.zone, l.section));
+}
+
+let compareItems = [];
+
+function chip(text, on, onclick, color) {
+  return el('button', {
+    type: 'button', class: `chip${on ? ' on' : ''}`, 'aria-pressed': String(on), onclick,
+    ...(color ? { style: `--chip: ${color}` } : {}),
+  }, ...(color ? [el('span', { class: 'swatch' })] : []), text);
+}
+
+/** Show and ticket-type chips above the compare chart; each click saves the pick and redraws only the chart. */
+function renderComparePicks(items, picks, available, types) {
+  const pickShow = (id, on) => async () => {
+    settings.compareShowPicks = { ...picks, [id]: !on };
+    renderCompare();
+    await saveSettings({ compareShowPicks: settings.compareShowPicks });
+  };
+  const pickType = (t, on) => async () => {
+    settings.compareTypes = SEAT_TYPES.filter((x) => (x === t ? !on : types.includes(x)));
+    renderCompare();
+    await saveSettings({ compareTypes: settings.compareTypes });
+  };
+  $('compare-picks').replaceChildren(
+    el('div', { class: 'chips', role: 'group', 'aria-label': 'Shows' }, el('span', { class: 'chips-label' }, 'Shows'),
+      ...items.map(({ show }, i) => {
+        const on = compareShowOn(show, picks);
+        return chip(`${show.name} · ${shortDate(String(show.startsAt).slice(0, 10))}`, on, pickShow(show.id, on), SHOW_COLORS[i % SHOW_COLORS.length]);
+      })),
+    el('div', { class: 'chips', role: 'group', 'aria-label': 'Tickets' }, el('span', { class: 'chips-label' }, 'Tickets'),
+      ...available.map((t) => { const on = types.includes(t); return chip(t, on, pickType(t, on)); })),
+  );
+}
+
+function renderCompare(items = compareItems) {
+  compareItems = items;
+  $('compare-section').hidden = items.length === 0;
+  if (!items.length) return;
+  const picks = settings.compareShowPicks || {};
+  const types = settings.compareTypes || ['All seats'];
+  const available = SEAT_TYPES.filter((t) => items.some((i) => i.series.zones[t]?.length));
+  renderComparePicks(items, picks, available, types);
+
+  const shown = items.filter((i) => compareShowOn(i.show, picks));
+  const lines = compareShows(shown, Number($('baseline').value)).filter((l) => types.includes(l.zone));
+  const box = $('compare-chart').parentElement;
+  Chart.getChart($('compare-chart'))?.destroy();
+  $('compare-empty').textContent = !shown.length || !types.length
+    ? 'Pick at least one show and one ticket type.'
+    : 'Not enough data yet. A show needs a check near the baseline, or to be already inside it.';
   $('compare-empty').hidden = lines.length > 0;
-  $('compare-chart').parentElement.hidden = lines.length === 0;
+  box.hidden = lines.length === 0;
+  const firsts = [...new Set(lines.filter((l) => l.baselineFrom === 'first').map((l) => compareLabel({ ...l, zone: '' }, { withName: true }).replace(/ · $/, '')))];
+  $('compare-note').textContent = firsts.length ? `Measured from the first check (no check near the baseline yet): ${firsts.join(', ')}.` : '';
+  $('compare-note').hidden = !firsts.length || !lines.length;
   if (!lines.length) return;
-  const showIds = [...new Set(lines.map((l) => l.showId))];
+
+  const withName = new Set(shown.map((i) => i.show.name)).size > 1;
   const datasets = lines.map((l) => {
-    const color = SHOW_COLORS[showIds.indexOf(l.showId) % SHOW_COLORS.length];
+    const color = SHOW_COLORS[items.findIndex((i) => i.show.id === l.showId) % SHOW_COLORS.length];
     return {
-      label: compareLabel(l),
+      label: compareLabel(l, { withName }),
       data: l.points.map((p) => ({ x: p.daysOut, y: Math.round(p.pct * 10) / 10 })),
       borderColor: color, backgroundColor: color,
       borderDash: compareDash(l),
@@ -478,7 +535,8 @@ async function render() {
     return;
   }
   renderHome(shows, snapsByShow);
-  const items = shows.map((s) => ({ show: s, series: levelSeries(s, snapsByShow.get(s.id), shows) }));
+  const items = [...shows].sort((a, b) => String(a.startsAt).localeCompare(String(b.startsAt)))
+    .map((s) => ({ show: s, series: typeSeries(s, snapsByShow.get(s.id), shows) }));
 
   $('baseline').value = String(settings.baselineDays);
   renderCompare(items);

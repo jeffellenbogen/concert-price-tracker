@@ -10,9 +10,9 @@ export function median(sorted) {
   return n % 2 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
 }
 
-function zoneStats(listings) {
+function zoneStats(listings, keysOf = (l) => [l.zone]) {
   const by = {};
-  for (const l of listings || []) if (l.priceCents != null) (by[l.zone] ||= []).push(l.priceCents);
+  for (const l of listings || []) if (l.priceCents != null) for (const k of keysOf(l)) (by[k] ||= []).push(l.priceCents);
   const out = {};
   for (const [zone, prices] of Object.entries(by)) {
     prices.sort((a, b) => a - b);
@@ -40,7 +40,8 @@ function findGaps(snaps) {
   return gaps;
 }
 
-export function zoneSeries(snapshots, startsAt, quantity) {
+/** Median/min/count per group over time. keysOf(listing) names the groups a listing counts in (default: its zone). */
+export function zoneSeries(snapshots, startsAt, quantity, keysOf) {
   const start = new Date(startsAt).getTime();
   const snaps = snapshots.filter((s) => s.quantity === quantity);
   const zones = {};
@@ -51,12 +52,9 @@ export function zoneSeries(snapshots, startsAt, quantity) {
       totals.push({ takenAt: s.takenAt, daysOut, count: 0 });
       continue;
     }
-    const stats = zoneStats(s.listings);
-    let count = 0;
-    for (const [zone, st] of Object.entries(stats)) {
-      (zones[zone] ||= []).push({ takenAt: s.takenAt, daysOut, ...st });
-      count += st.count;
-    }
+    const stats = zoneStats(s.listings, keysOf);
+    for (const [zone, st] of Object.entries(stats)) (zones[zone] ||= []).push({ takenAt: s.takenAt, daysOut, ...st });
+    const count = (s.listings || []).filter((l) => l.priceCents != null).length;
     totals.push({ takenAt: s.takenAt, daysOut, count });
   }
   return { zones, totals, gaps: findGaps(snaps) };
@@ -83,6 +81,8 @@ export function compareShows(items, baselineDays) {
       out.push({
         showId: show.id,
         label,
+        name: show.name,
+        date: String(show.startsAt).slice(0, 10),
         zone,
         baselineFrom,
         points: pts.map((p) => ({ daysOut: p.daysOut, pct: (p.medianCents / base.medianCents) * 100 })),

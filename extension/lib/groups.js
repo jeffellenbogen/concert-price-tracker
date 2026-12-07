@@ -36,6 +36,16 @@ export function levelForName(section) {
   return 'Other';
 }
 
+/** Ticket types for the home compare chart: the whole show, then levels with Floor split into standing and seated. */
+export const SEAT_TYPES = ['All seats', 'Floor GA', 'Floor seated', 'Lower', 'Middle', 'Upper', 'Balcony', 'Other'];
+const FLOOR_GA = /general admission|\bga\b|\bpit\b|standing|^\s*floor\s*$/i;
+
+/** Compare-chart types a listing counts in: always 'All seats', plus its level (Floor as 'Floor GA' or 'Floor seated'). */
+export function seatTypesFor(level, section) {
+  if (level !== 'Floor') return ['All seats', level];
+  return ['All seats', FLOOR_GA.test(String(section ?? '')) ? 'Floor GA' : 'Floor seated'];
+}
+
 // Normalized-label index per sections object, built once (matchLabel runs per listing, per snapshot, per pass).
 const indexCache = new WeakMap();
 function labelIndex(sections) {
