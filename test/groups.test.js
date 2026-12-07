@@ -5,7 +5,7 @@ import { JSDOM } from 'jsdom';
 import { scrapePage } from '../extension/lib/scrape.js';
 import {
   LEVELS, SEATED_VIEWS, FLOOR_VIEWS, prepareMap, levelForName, matchLabel,
-  groupFor, groupKey, mapForShow,
+  groupFor, groupKey, mapForShow, SEAT_TYPES, seatTypesFor,
 } from '../extension/lib/groups.js';
 
 const html = readFileSync(new URL('./fixtures/seated-arena.html', import.meta.url), 'utf8');
@@ -148,4 +148,18 @@ test('matchLabel is memoized per prepared map and still works on raw sections (f
   for (let i = 0; i < 20000; i++) matchLabel('AB12x', p.sections);
   const ms = performance.now() - t0;
   assert.ok(ms < 100, `20000 lookups took ${Math.round(ms)}ms`);
+});
+
+test('seatTypesFor: every listing is in All seats; floor splits into GA and seated', () => {
+  assert.deepEqual(seatTypesFor('Floor', 'Pit General Admission'), ['All seats', 'Floor GA']);
+  assert.deepEqual(seatTypesFor('Floor', 'GA Floor'), ['All seats', 'Floor GA']);
+  assert.deepEqual(seatTypesFor('Floor', 'PIT'), ['All seats', 'Floor GA']);
+  assert.deepEqual(seatTypesFor('Floor', 'General Admission 1'), ['All seats', 'Floor GA']);
+  assert.deepEqual(seatTypesFor('Floor', 'Standing Room'), ['All seats', 'Floor GA']);
+  assert.deepEqual(seatTypesFor('Floor', '3'), ['All seats', 'Floor seated']);
+  assert.deepEqual(seatTypesFor('Floor', 'FLOOR'), ['All seats', 'Floor GA']); // a bare "Floor" is standing room
+  assert.deepEqual(seatTypesFor('Floor', 'Floor A'), ['All seats', 'Floor seated']);
+  assert.deepEqual(seatTypesFor('Lower', '113'), ['All seats', 'Lower']);
+  assert.deepEqual(seatTypesFor('Balcony', 'East Balcony'), ['All seats', 'Balcony']);
+  assert.ok(SEAT_TYPES.includes('Floor GA') && SEAT_TYPES[0] === 'All seats');
 });

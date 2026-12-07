@@ -54,6 +54,13 @@ At the top of each show's page are **Pause** and **Remove**. Pausing stops remin
 
 **Compare shows** plots each show's median price as a percent of what it was about 7, 14 or 30 days out (you pick). Use it to spot patterns across shows, like "prices drop about 20% in the last week".
 
+Click the chips above the chart to choose what it shows:
+
+- **Shows:** each show you watch. Upcoming shows start on and finished ones start off. Each show keeps one color.
+- **Tickets:** **All seats** (the whole show) plus ticket types: **Floor GA** (standing: pit, general admission), **Floor seated**, **Lower**, **Middle**, **Upper**, **Balcony** and **Other**. Each type has its own line style. Only **All seats** is on at first.
+
+Your picks are saved. If a show has no check near the baseline yet, the chart measures it from its first check, and a note under the chart says which shows that applies to.
+
 ### A show with assigned seats
 
 The show page is a grid:

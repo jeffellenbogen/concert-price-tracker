@@ -57,6 +57,8 @@ test('baseline fixed at 14 days', () => {
   assert.equal(r.length, 1);
   assert.equal(r[0].baselineFrom, 'fixed');
   assert.equal(r[0].label, 'Sample Band · 2027-01-09');
+  assert.equal(r[0].name, 'Sample Band');
+  assert.equal(r[0].date, '2027-01-09');
   assert.equal(r[0].showId, 'a');
   assert.equal(r[0].zone, 'Lower');
   assert.deepEqual(r[0].points.map((p) => p.pct), [200, 100, 150]);
@@ -93,4 +95,15 @@ test('summarizeChange with no or empty previous -> null deltas', () => {
   const curr = { status: 'ok', listings: [{ zone: 'Lower', priceCents: 100 }] };
   assert.deepEqual(summarizeChange(null, curr), [{ zone: 'Lower', minCents: 100, deltaCents: null }]);
   assert.deepEqual(summarizeChange({ status: 'empty', listings: [] }, curr), [{ zone: 'Lower', minCents: 100, deltaCents: null }]);
+});
+
+test('zoneSeries groups by keysOf, and one listing can count in several groups', () => {
+  const s1 = { quantity: 2, status: 'ok', takenAt: '2026-12-01T18:00:00Z', listings: [
+    { zone: 'Floor', priceCents: 100 }, { zone: 'Floor', priceCents: 300 }, { zone: 'Lower', priceCents: 200 }] };
+  const r = zoneSeries([s1], STARTS, 2, (l) => ['All seats', l.zone]);
+  assert.equal(r.zones['All seats'][0].medianCents, 200);
+  assert.equal(r.zones['All seats'][0].count, 3);
+  assert.equal(r.zones.Floor[0].medianCents, 200);
+  assert.equal(r.zones.Lower[0].count, 1);
+  assert.equal(r.totals[0].count, 3, 'totals count listings once');
 });

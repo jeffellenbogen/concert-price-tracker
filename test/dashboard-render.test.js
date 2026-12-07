@@ -385,3 +385,36 @@ test('home row prices are whole dollars', async () => {
   assert.match(row.textContent, /Median\$2,418/);
   assert.doesNotMatch(row.textContent, /\$2,417\.5/);
 });
+
+// Home compare chart: chips pick the shows and ticket types; picks are saved.
+test('compare chart: show and ticket-type chips pick the lines', async () => {
+  const w = await setupEnv();
+  await loadDashboard();
+  const doc = w.document;
+  w.location.hash = '#show=none';
+  await settle();
+  w.location.hash = '';
+  await settle();
+  const labels = () => Chart.configs.filter((c) => c.id === 'compare-chart').at(-1).cfg.data.datasets.map((d) => d.label);
+  const chips = (group) => [...doc.querySelectorAll(`#compare-picks [aria-label="${group}"] .chip`)];
+  const onText = (group) => chips(group).filter((c) => c.getAttribute('aria-pressed') === 'true').map((c) => c.textContent);
+
+  assert.deepEqual(onText('Tickets'), ['All seats']);
+  assert.ok(chips('Tickets').some((c) => c.textContent === 'Floor GA'), 'Pit General Admission shows up as Floor GA');
+  assert.ok(labels().length > 0 && labels().every((l) => l.endsWith(' · All seats')));
+
+  chips('Tickets').find((c) => c.textContent === 'Lower').click();
+  await settle();
+  assert.deepEqual(onText('Tickets'), ['All seats', 'Lower']);
+  assert.ok(labels().some((l) => l.endsWith(' · Lower')));
+  assert.deepEqual((await store.getSettings()).compareTypes, ['All seats', 'Lower']);
+
+  // Finished shows start off; turning every show off leaves a hint instead of a chart.
+  assert.ok(chips('Shows').some((c) => c.getAttribute('aria-pressed') === 'false'));
+  let on;
+  while ((on = chips('Shows').find((c) => c.getAttribute('aria-pressed') === 'true'))) { on.click(); await settle(); }
+  assert.equal(doc.getElementById('compare-empty').hidden, false);
+  assert.match(doc.getElementById('compare-empty').textContent, /Pick at least one show/);
+  assert.equal(doc.getElementById('compare-chart').parentElement.hidden, true);
+  assert.ok(Object.values((await store.getSettings()).compareShowPicks).every((v) => v === false));
+});

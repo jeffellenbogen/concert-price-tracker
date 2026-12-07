@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
-import { gapRanges, sortRows, needsExportNudge, groupRuns, splitFinished, showSummary, latestRows, compareLabel, compareDash, gridModel, tierModel, moveTargets, sectionRows } from '../extension/lib/dashboard-logic.js';
+import { SEAT_TYPES } from '../extension/lib/groups.js';
+import { gapRanges, sortRows, needsExportNudge, groupRuns, splitFinished, showSummary, latestRows, compareLabel, compareDash, compareShowOn, gridModel, tierModel, moveTargets, sectionRows } from '../extension/lib/dashboard-logic.js';
 import { scrapePage } from '../extension/lib/scrape.js';
 import { normalizeListing } from '../extension/lib/parse.js';
 import { SEATED_VIEWS } from '../extension/lib/groups.js';
@@ -126,14 +127,24 @@ test('latestRows uses latest snapshot of matching quantity; empty -> no rows', (
   assert.equal(latestRows(snaps, 3).snap, null);
 });
 
-test('compareLabel/compareDash mark first-snapshot baselines', () => {
-  const fixed = { label: 'S · 2027-01-01', zone: 'Lower', baselineFrom: 'fixed' };
-  const first = { ...fixed, baselineFrom: 'first' };
-  assert.equal(compareLabel(fixed), 'S · 2027-01-01 · Lower');
-  assert.equal(compareLabel(first), 'S · 2027-01-01 · Lower (from first check)');
-  assert.deepEqual(compareDash(first), [4, 4]);
-  assert.deepEqual(compareDash({ ...fixed, zone: 'Floor' }), []);
-  assert.deepEqual(compareDash({ ...fixed, zone: 'Upper' }), [10, 3, 2, 3]);
+test('compareLabel: short date and seat type, artist name only when asked', () => {
+  const line = { name: 'Sample Band', date: '2026-12-31', zone: 'Lower', baselineFrom: 'first' };
+  assert.equal(compareLabel(line), 'Dec 31 · Lower');
+  assert.equal(compareLabel(line, { withName: true }), 'Sample Band Dec 31 · Lower');
+});
+
+test('compareDash: one pattern per seat type, solid for All seats', () => {
+  assert.deepEqual(compareDash({ zone: 'All seats' }), []);
+  assert.notDeepEqual(compareDash({ zone: 'Floor GA' }), compareDash({ zone: 'Floor seated' }));
+  assert.equal(new Set(SEAT_TYPES.map((z) => JSON.stringify(compareDash({ zone: z })))).size, SEAT_TYPES.length);
+});
+
+test('compareShowOn: upcoming shows on and finished off until picked', () => {
+  assert.equal(compareShowOn({ id: 1, status: 'active' }, {}), true);
+  assert.equal(compareShowOn({ id: 2, status: 'paused' }, undefined), true);
+  assert.equal(compareShowOn({ id: 3, status: 'finished' }, {}), false);
+  assert.equal(compareShowOn({ id: 3, status: 'finished' }, { 3: true }), true);
+  assert.equal(compareShowOn({ id: 1, status: 'active' }, { 1: false }), false);
 });
 
 // ---- Show page models (fixtures run through scrapePage + normalizeListing) ----

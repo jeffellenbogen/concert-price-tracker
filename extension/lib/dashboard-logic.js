@@ -1,5 +1,5 @@
 // Pure helpers for the charts page (dashboard.js keeps only DOM/Chart glue).
-import { LEVELS, VIEWS, SEATED_VIEWS, FLOOR_VIEWS, prepareMap, groupFor, groupKey, levelForName } from './groups.js';
+import { LEVELS, SEAT_TYPES, VIEWS, SEATED_VIEWS, FLOOR_VIEWS, prepareMap, groupFor, groupKey, levelForName } from './groups.js';
 import { isPlaceholder, comparisonSnapshot, goneNew, groupStats, cellDelta } from './stats.js';
 import { median, DAY_MS } from './series.js';
 export const EXPORT_NUDGE_DAYS = 14;
@@ -110,14 +110,20 @@ export function venueNames(shows) {
   return [...new Set(shows.map((s) => s.venue).filter(Boolean))].sort();
 }
 
-const ZONE_DASH = [[], [6, 3], [2, 3], [10, 3, 2, 3], [1, 3], [8, 3, 1, 3]];
-/** Legend label for a compare line; marks shows whose baseline fell back to their first snapshot. */
-export function compareLabel(line) {
-  return `${line.label} · ${line.zone}${line.baselineFrom === 'first' ? ' (from first check)' : ''}`;
+const SEAT_DASH = [[], [2, 3], [6, 3], [10, 3, 2, 3], [1, 3], [8, 3, 1, 3], [12, 4], [3, 3, 1, 3, 1, 3]];
+export const shortDate = (ymd) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+/** Legend label for a compare line: "Dec 31 · Lower", with the artist first when the chart mixes artists. */
+export function compareLabel(line, { withName = false } = {}) {
+  return `${withName ? `${line.name} ` : ''}${shortDate(line.date)} · ${line.zone}`;
 }
-/** Dash pattern for a compare line: fallback-baseline lines are uniformly dashed, others dash by zone. */
+/** Dash pattern for a compare line: one per seat type (colour is per show). */
 export function compareDash(line) {
-  return line.baselineFrom === 'first' ? [4, 4] : (ZONE_DASH[LEVELS.indexOf(line.zone)] ?? []);
+  return SEAT_DASH[SEAT_TYPES.indexOf(line.zone)] ?? [];
+}
+/** Whether a show is on the compare chart: its saved pick, else on unless finished. */
+export function compareShowOn(show, picks) {
+  const pick = picks ? picks[show.id] : undefined;
+  return typeof pick === 'boolean' ? pick : show.status !== 'finished';
 }
 
 /** Latest snapshot at the show's quantity and its comparison snapshot (or nulls). */

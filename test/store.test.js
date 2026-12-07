@@ -55,7 +55,7 @@ test('second save within 60s returns existing', async () => {
 
 test('settings defaults and merge', async () => {
   fresh();
-  assert.deepEqual(await store.getSettings(), { reminderTime: '09:00', reminderOn: true, baselineDays: 14, groupOverrides: {}, lastExportAt: null });
+  assert.deepEqual(await store.getSettings(), { reminderTime: '09:00', reminderOn: true, baselineDays: 14, groupOverrides: {}, lastExportAt: null, compareTypes: ['All seats'], compareShowPicks: {} });
   await store.saveSettings({ reminderTime: '10:30' });
   const s = await store.getSettings();
   assert.equal(s.reminderTime, '10:30');
