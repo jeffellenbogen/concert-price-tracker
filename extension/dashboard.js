@@ -135,8 +135,8 @@ function showRow(show, snaps) {
       el('strong', {}, fmtDate(show.startsAt)),
       el('span', { class: 'sub' }, `${days}${show.status === 'paused' ? ' \u00b7 paused' : show.status === 'finished' ? ' \u00b7 finished' : ''}`)),
     el('div', { class: 'stats' },
-      stat('Low', money(s.lowCents), deltaEl(s.lowDeltaCents)),
-      stat('Median', money(s.medianCents), deltaEl(s.medianDeltaCents)),
+      stat('Low', price(s.lowCents), deltaEl(s.lowDeltaCents)),
+      stat('Median', price(s.medianCents), deltaEl(s.medianDeltaCents)),
       stat(s.layout === 'tiers' ? 'Areas' : 'Listings', s.layout === 'tiers' ? String(s.listings) : `${s.listings}${flow}`)),
     el('div', { class: 'sub checked' }, s.lastTakenAt ? `Checked ${new Date(s.lastTakenAt).toLocaleString()}` : 'Not checked yet'));
   // The StubHub link sits beside the row link, not inside it (links can't nest).
@@ -222,15 +222,18 @@ function gridCellEl(c, onOpen) {
 function renderGrid(model, onOpen) {
   const cols = Math.max(1, ...model.rows.map((r) => r.cells.length));
   const grid = el('div', { class: 'grid', style: `grid-template-columns: minmax(56px, auto) repeat(${cols}, minmax(96px, 1fr))` });
-  for (const row of model.rows) {
-    grid.append(el('div', { class: 'level' }, row.level));
+  // Place every label and box explicitly: rows have different numbers of boxes, and auto-placement
+  // would wrap a long row's last box into the next row and push its label out of column 1.
+  model.rows.forEach((row, i) => {
+    const r = i + 1;
+    grid.append(el('div', { class: 'level', style: `grid-row: ${r}; grid-column: 1;` }, row.level));
     const merged = row.cells.length === 1 && row.cells[0].view === 'All';
-    for (const c of row.cells) {
+    row.cells.forEach((c, j) => {
       const e = gridCellEl(c, onOpen);
-      if (merged) e.style.gridColumn = `span ${cols}`;
+      e.setAttribute('style', `grid-row: ${r}; grid-column: ${j + 2}${merged ? ` / span ${cols}` : ''};`);
       grid.append(e);
-    }
-  }
+    });
+  });
   return el('div', { class: 'grid-wrap' }, grid);
 }
 
