@@ -42,6 +42,19 @@ td:last-child, th:last-child { text-align: right; }
 .show-item { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--line); }
 .show-item:first-child { border-top: 0; }
 .show-row { flex: 1; display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; padding: 10px 0; color: var(--text); text-decoration: none; }
+.item-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+button.remove { all: unset; cursor: pointer; color: var(--muted); font-size: 12px; }
+button.remove:hover { color: var(--bad); text-decoration: underline; }
+button.remove:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 3px; }
+.checked { display: flex; align-items: center; gap: 6px; }
+.checked .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+.checked.fresh-today { color: var(--good); }
+.checked.fresh-today .dot { background: var(--good); }
+.checked.fresh-yesterday { color: var(--gold); }
+.checked.fresh-yesterday .dot { background: var(--gold); }
+.checked.fresh-stale, .checked.fresh-never { color: var(--bad); }
+.checked.fresh-stale .dot, .checked.fresh-never .dot { background: var(--bad); }
+.checked.fresh-off .dot { display: none; }
 .stubhub-link { color: var(--gold); font-size: 13px; white-space: nowrap; text-decoration: none; }
 .stubhub-link:hover { text-decoration: underline; }
 .show-head .stubhub-link { display: inline-block; margin: 0 0 8px; }

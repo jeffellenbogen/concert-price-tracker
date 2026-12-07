@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import { SEAT_TYPES } from '../extension/lib/groups.js';
-import { gapRanges, sortRows, needsExportNudge, groupRuns, splitFinished, showSummary, latestRows, compareLabel, compareDash, compareShowOn, gridModel, tierModel, moveTargets, sectionRows } from '../extension/lib/dashboard-logic.js';
+import { gapRanges, sortRows, needsExportNudge, groupRuns, splitFinished, showSummary, latestRows, compareLabel, compareDash, compareShowOn, checkedStatus, gridModel, tierModel, moveTargets, sectionRows } from '../extension/lib/dashboard-logic.js';
 import { scrapePage } from '../extension/lib/scrape.js';
 import { normalizeListing } from '../extension/lib/parse.js';
 import { SEATED_VIEWS } from '../extension/lib/groups.js';
@@ -299,4 +299,28 @@ test('an empty latest check shows no gone/new and no deltas (final review 6)', (
   assert.equal(s.lowDeltaCents, null);
   const g = gridModel(show, snaps, null);
   assert.deepEqual(g.rows, []);
+});
+
+test('checkedStatus: green today, yellow yesterday, red older, by calendar day', () => {
+  const now = new Date(2026, 11, 7, 9, 30); // Dec 7, 9:30 AM local
+  const active = { status: 'active' };
+  const at = (d, h, m = 0) => new Date(2026, 11, d, h, m).toISOString();
+
+  const today = checkedStatus(active, at(7, 7, 3), now);
+  assert.equal(today.tone, 'today');
+  assert.match(today.text, /^Checked today, 7:03\sAM$/);
+
+  const lateLastNight = checkedStatus(active, at(6, 23, 15), now); // 10 hours ago, but yesterday
+  assert.equal(lateLastNight.tone, 'yesterday');
+  assert.match(lateLastNight.text, /^Checked yesterday, 11:15\sPM$/);
+
+  const old = checkedStatus(active, at(4, 15, 48), now);
+  assert.equal(old.tone, 'stale');
+  assert.match(old.text, /^Checked Dec 4, 3:48\sPM · 3 days ago$/);
+
+  assert.deepEqual(checkedStatus(active, null, now), { tone: 'never', text: 'Not checked yet' });
+  // Paused and finished shows aren't expected to be checked: no color.
+  assert.equal(checkedStatus({ status: 'paused' }, at(4, 15), now).tone, 'off');
+  assert.equal(checkedStatus({ status: 'finished' }, at(7, 8), now).tone, 'off');
+  assert.equal(checkedStatus({ status: 'finished' }, null, now).tone, 'off');
 });

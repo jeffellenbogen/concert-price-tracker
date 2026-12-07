@@ -2,6 +2,7 @@
 import { LEVELS, SEAT_TYPES, VIEWS, SEATED_VIEWS, FLOOR_VIEWS, prepareMap, groupFor, groupKey, levelForName } from './groups.js';
 import { isPlaceholder, comparisonSnapshot, goneNew, groupStats, cellDelta } from './stats.js';
 import { median, DAY_MS } from './series.js';
+import { localDateKey } from './due.js';
 export const EXPORT_NUDGE_DAYS = 14;
 
 /** Gap day-ranges ({fromDay,toDay} local date keys) to days-out x-ranges [{from,to}] with from <= to. */
@@ -124,6 +125,28 @@ export function compareDash(line) {
 export function compareShowOn(show, picks) {
   const pick = picks ? picks[show.id] : undefined;
   return typeof pick === 'boolean' ? pick : show.status !== 'finished';
+}
+
+/**
+ * When a show was last checked, for the home list: tone 'today' (green), 'yesterday' (yellow), 'stale' (red, 2+ days),
+ * 'never' (red, no check yet), or 'off' (paused or finished: no color). Days are calendar days on this computer,
+ * the same "today" the daily reminder uses.
+ */
+export function checkedStatus(show, lastTakenAt, now = new Date()) {
+  const off = show.status !== 'active';
+  if (!lastTakenAt) return { tone: off ? 'off' : 'never', text: 'Not checked yet' };
+  const t = new Date(lastTakenAt);
+  const time = t.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  const noon = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12).getTime();
+  const days = Math.round((noon(now) - noon(t)) / DAY_MS);
+  let tone, text;
+  if (localDateKey(t) === localDateKey(now)) { tone = 'today'; text = `Checked today, ${time}`; }
+  else if (days === 1) { tone = 'yesterday'; text = `Checked yesterday, ${time}`; }
+  else {
+    tone = 'stale';
+    text = `Checked ${t.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${time} · ${days} days ago`;
+  }
+  return { tone: off ? 'off' : tone, text };
 }
 
 /** Latest snapshot at the show's quantity and its comparison snapshot (or nulls). */

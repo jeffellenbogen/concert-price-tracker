@@ -418,3 +418,47 @@ test('compare chart: show and ticket-type chips pick the lines', async () => {
   assert.equal(doc.getElementById('compare-chart').parentElement.hidden, true);
   assert.ok(Object.values((await store.getSettings()).compareShowPicks).every((v) => v === false));
 });
+
+// Home rows: the checked time is colored by age, and Remove deletes only after the user confirms.
+test('home rows: checked-time color and Remove with confirmation', async () => {
+  const w = await setupEnv();
+  await loadDashboard();
+  const doc = w.document;
+  const day = 86400000;
+  const mk = async (id) => (await store.watchShow({ eventId: id, url: `https://www.stubhub.com/x/event/${id}`, name: `Band ${id}`, venue: `Hall ${id}`, city: 'X', startsAt: new Date(Date.now() + 40 * day).toISOString() })).show;
+  const L = { listingId: 'a', section: '101', zone: 'Lower', row: '1', seats: '1-2', ticketCount: 2, priceCents: 10000, tags: [] };
+  const fresh = await mk('fresh');
+  await store.saveSnapshot({ showId: fresh.id, takenAt: new Date().toISOString(), quantity: 2, listings: [L] });
+  const old = await mk('old');
+  await store.saveSnapshot({ showId: old.id, takenAt: new Date(Date.now() - 3 * day).toISOString(), quantity: 2, listings: [L] });
+  const never = await mk('never');
+
+  const home = async () => { w.location.hash = '#show=none'; await settle(); w.location.hash = ''; await settle(); };
+  await home();
+  const item = (show) => doc.querySelector(`#shows a.show-row[href="#show=${show.id}"]`)?.closest('.show-item');
+  const checked = (show) => item(show).querySelector('.checked');
+  assert.ok(checked(fresh).classList.contains('fresh-today'));
+  assert.match(checked(fresh).textContent, /^Checked today, /);
+  assert.ok(checked(old).classList.contains('fresh-stale'));
+  assert.match(checked(old).textContent, /3 days ago$/);
+  assert.ok(checked(never).classList.contains('fresh-never'));
+  assert.equal(item(fresh).querySelector('a.show-row button'), null, 'Remove is not inside the row link');
+
+  const asked = [];
+  const origConfirm = globalThis.confirm;
+  try {
+    globalThis.confirm = (msg) => { asked.push(msg); return false; };
+    item(never).querySelector('button.remove').click();
+    await settle();
+    assert.match(asked[0], /Remove "Band never"/);
+    assert.ok(item(never), 'cancel keeps the show');
+    assert.ok((await store.getShows()).some((s) => s.id === never.id));
+
+    globalThis.confirm = (msg) => { asked.push(msg); return true; };
+    item(never).querySelector('button.remove').click();
+    await settle();
+    assert.ok(!item(never), "removed from the list");
+    assert.ok(!(await store.getShows()).some((s) => s.id === never.id));
+    assert.equal(w.location.hash, '', 'stays on the home page');
+  } finally { globalThis.confirm = origConfirm; }
+});

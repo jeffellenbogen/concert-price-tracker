@@ -55,7 +55,15 @@ Click **Open charts** in the popup.
 
 Your shows, grouped by run. Finished shows are tucked into a collapsed section at the bottom. Click a show to open it.
 
-At the top of each show's page are **Pause** and **Remove**. Pausing stops reminders but keeps the history. Removing deletes the show and its history.
+Under each show, the last-checked time is colored so you can see what needs a check:
+
+- **Green:** checked today.
+- **Yellow:** last checked yesterday.
+- **Red:** last checked two or more days ago, or never checked.
+
+"Today" means since midnight on your computer, the same as the daily reminder. Paused and finished shows aren't colored.
+
+To stop tracking a show, click **Remove** under its StubHub link, or on the show's own page. You'll be asked to confirm first, because removing deletes the show and all its saved checks. Export first if you want a copy. **Pause** on the show's page stops reminders but keeps the history.
 
 **Compare shows** plots each show's median price as a percent of what it was about 7, 14 or 30 days out (you pick). Use it to spot patterns across shows, like "prices drop about 20% in the last week".
 
