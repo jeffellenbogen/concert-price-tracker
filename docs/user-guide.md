@@ -35,12 +35,17 @@ Every watched show has an **Open on StubHub ↗** link: in the popup (when you'r
 
 ## Daily reminder
 
-On the charts page, under **Reminder**, choose a time and click **Save reminder**. At that time, if any watched show hasn't been checked today, Chrome shows a notification. Click it to open those shows.
+On the charts page, under **Reminder**, choose a time and click **Save reminder**. At that time, if any watched show hasn't been checked today, Chrome shows a notification that stays on screen until you click or dismiss it. Click it to open those shows.
 
 - Reminders only fire while Chrome is open. A missed one appears the next time Chrome starts.
 - No notification means you're all caught up.
 - Shows drop off on their own once their start time passes.
 - On a Mac, allow Chrome notifications in System Settings → Notifications → Google Chrome.
+- On a Mac, the reminder stays on screen only if Chrome's alert style is **Persistent**. With **Temporary**, it disappears after a few seconds into Notification Center. There are usually two "Google Chrome" entries in Notifications: one for ordinary Chrome notifications and one for notifications that should stay on screen, usually the second. Set that one to **Persistent** so the reminder stays and other Chrome notifications don't. To check which entry it is, open the charts page, right-click → **Inspect** → **Console**, paste this line, and press Return. If it disappears, try the other entry.
+
+  ```js
+  chrome.notifications.create('stay-test', { type: 'basic', iconUrl: 'icons/icon128.png', requireInteraction: true, title: 'Ticket Price Tracker test', message: 'This should stay until you dismiss it.' })
+  ```
 
 ## Reading the charts
 
@@ -96,5 +101,5 @@ Your history lives only in this Chrome profile. If Chrome is reinstalled or the 
 
 - **The button says to open a StubHub event page:** you're on a different site or a StubHub page that isn't a single event. Open the event itself.
 - **"Interrupted — try again":** the tab was closed or reloaded during the check. Click **Price check** again.
-- **No reminder:** Chrome was closed at that time, notifications are blocked for Chrome, or every show was already checked today.
+- **No reminder:** Chrome was closed at that time, notifications are blocked for Chrome, or every show was already checked today. Also check Notification Center: on a Mac with the Temporary alert style, the reminder only shows for a few seconds.
 - **My data disappeared after updating:** you probably loaded the new version from a different folder. Load it from the original folder, or import your latest backup.

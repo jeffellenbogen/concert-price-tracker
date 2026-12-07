@@ -207,6 +207,10 @@ test('reminderNotification', () => {
   assert.equal(n.title, 'Price check: Sample Band, Opener');
   assert.match(n.message, /all 3 shows/);
   assert.match(reminderNotification([{ name: 'A' }]).message, /open it/);
+  // Stays on screen until clicked or dismissed, so a reminder isn't lost in a few-second banner.
+  assert.equal(n.requireInteraction, true);
+  assert.equal(n.type, 'basic');
+  assert.equal(n.iconUrl, 'icons/icon128.png');
 });
 
 test('isCaptureStale', () => {
