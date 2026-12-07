@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Ticket Price Tracker",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Save StubHub ticket listings with one click and chart price trends over time.",
   "permissions": [
     "activeTab",
