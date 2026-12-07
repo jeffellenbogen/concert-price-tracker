@@ -6,7 +6,7 @@ import { LEVELS, SEAT_TYPES, seatTypesFor, prepareMap, groupFor, mapForShow } fr
 import { eventLink } from './lib/capture.js';
 import { isPlaceholder, groupSeries } from './lib/stats.js';
 import {
-  gapRanges, sortRows, needsExportNudge, groupRuns, splitFinished, showSummary, latestRows, compareLabel, compareDash, compareShowOn, shortDate,
+  gapRanges, sortRows, needsExportNudge, groupRuns, splitFinished, showSummary, latestRows, compareLabel, compareDash, compareShowOn, shortDate, checkedStatus,
   gridModel, tierModel, tierGroupOf, moveTargets, sectionRows, latestAndPrev, listingsOf,
 } from './lib/dashboard-logic.js';
 
@@ -138,9 +138,27 @@ function showRow(show, snaps) {
       stat('Low', price(s.lowCents), deltaEl(s.lowDeltaCents)),
       stat('Median', price(s.medianCents), deltaEl(s.medianDeltaCents)),
       stat(s.layout === 'tiers' ? 'Areas' : 'Listings', s.layout === 'tiers' ? String(s.listings) : `${s.listings}${flow}`)),
-    el('div', { class: 'sub checked' }, s.lastTakenAt ? `Checked ${new Date(s.lastTakenAt).toLocaleString()}` : 'Not checked yet'));
-  // The StubHub link sits beside the row link, not inside it (links can't nest).
-  return el('div', { class: 'show-item' }, row, ...stubhubLink(show, 'StubHub \u2197'));
+    checkedEl(show, s.lastTakenAt));
+  // The StubHub link and Remove sit beside the row link, not inside it (links can't hold links or buttons).
+  return el('div', { class: 'show-item' }, row,
+    el('div', { class: 'item-actions' },
+      ...stubhubLink(show, 'StubHub \u2197'),
+      el('button', { type: 'button', class: 'remove', title: `Stop tracking ${show.name}`, onclick: () => removeWithConfirm(show, (snaps || []).length) }, 'Remove')));
+}
+
+/** "Checked …" line colored by age: green today, yellow yesterday, red older or never (paused/finished: plain). */
+function checkedEl(show, lastTakenAt) {
+  const { tone, text } = checkedStatus(show, lastTakenAt);
+  return el('div', { class: `sub checked fresh-${tone}`, title: tone === 'off' ? text : `${text} (${new Date(lastTakenAt || Date.now()).toLocaleString()})` },
+    el('span', { class: 'dot', 'aria-hidden': 'true' }), text);
+}
+
+/** Remove a show and its history after the user confirms, then show the home page. */
+async function removeWithConfirm(show, checkCount) {
+  if (!confirm(`Remove "${show.name}" (${fmtDate(show.startsAt)}) and all ${plural(checkCount, 'saved check')}? This can't be undone. Export first if you want a copy.`)) return;
+  await removeShow(show.id);
+  if (location.hash) location.hash = ''; // the hashchange redraws the home page
+  else await render();
 }
 
 function renderHome(shows, snapsByShow) {
@@ -188,12 +206,7 @@ function showActions(show, snaps) {
   }
   actions.append(el('button', {
     type: 'button', class: 'danger',
-    onclick: async () => {
-      if (!confirm(`Remove "${show.name}" and all ${snaps.length} saved snapshots? Export first if you want a copy.`)) return;
-      await removeShow(show.id);
-      location.hash = '';
-      await render();
-    },
+    onclick: () => removeWithConfirm(show, snaps.length),
   }, 'Remove'));
   return actions;
 }
