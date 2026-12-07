@@ -1,0 +1,93 @@
+# User guide
+
+How to use Ticket Price Tracker once it's installed. For installing and updating, see the [README](../README.md).
+
+## The idea
+
+Resale prices move as a show gets closer. They might climb, sag, or crash in the last day or two. The tracker records what's for sale each time you check, so you can see the pattern for a show and compare it with others.
+
+The more often you check, the better the picture. Once a day is plenty.
+
+## Watch a show
+
+1. Open the show's event page on stubhub.com.
+2. Click the Ticket Price Tracker button in the toolbar. It shows **Not watched yet** with the details it found.
+3. Check them:
+   - **Date** and **Time** of the show.
+   - **Time zone** of the venue, not yours. It's guessed from the page and the venue's city, and the guess is best for US venues, so check it. This decides when the show counts as over.
+   - **Tickets:** how many you'd buy together (default 2). Prices are for that many seats together.
+   - **Run label** (optional): a name for a set of nights, like "NYE run". Shows by the same artist at the same venue on nearby dates are grouped anyway.
+4. Click **Watch this show**.
+
+## Do a price check
+
+On the show's StubHub page, click the extension button, then **Price check**. It clicks "Show more" until every listing is loaded, then saves them all. This takes a few seconds. You can close the popup while it works.
+
+When it's done, the popup shows how many listings it saved, the cheapest price per seating area, and the change since your last check.
+
+If it says no listings were found or the page layout changed, nothing bad was saved. StubHub may have changed its page. Try again later, or check for an update to the extension.
+
+Prices always include StubHub's fees.
+
+## Get back to a show quickly
+
+Every watched show has an **Open on StubHub ↗** link: in the popup (when you're not on a StubHub page), on the charts home page, and at the top of each show's page. It opens the live listing at your ticket count, so you don't need bookmarks.
+
+## Daily reminder
+
+On the charts page, under **Reminder**, choose a time and click **Save reminder**. At that time, if any watched show hasn't been checked today, Chrome shows a notification. Click it to open those shows.
+
+- Reminders only fire while Chrome is open. A missed one appears the next time Chrome starts.
+- No notification means you're all caught up.
+- Shows drop off on their own once their start time passes.
+- On a Mac, allow Chrome notifications in System Settings → Notifications → Google Chrome.
+
+## Reading the charts
+
+Click **Open charts** in the popup.
+
+### Home
+
+Your shows, grouped by run. Finished shows are tucked into a collapsed section at the bottom. Click a show to open it.
+
+At the top of each show's page are **Pause** and **Remove**. Pausing stops reminders but keeps the history. Removing deletes the show and its history.
+
+**Compare shows** plots each show's median price as a percent of what it was about 7, 14 or 30 days out (you pick). Use it to spot patterns across shows, like "prices drop about 20% in the last week".
+
+### A show with assigned seats
+
+The show page is a grid:
+
+- **Rows** are levels: Floor, Lower, Middle, Upper, Balcony.
+- **Columns** are the view of the stage: Facing stage, Side far, Side near, Beside/behind stage. Floor is split into Front, Middle and Back.
+- Each box shows the **median price** big, then the **lowest price** and **how many listings**.
+- The arrow and color show the change since your last check on an earlier day. **Green** is cheaper, **red** is pricier.
+- A faded box has only one or two listings, so its price can jump around.
+
+Click a box to see its price history and the sections in it.
+
+The grouping comes from StubHub's seat map. If a section lands in the wrong box, click **Move to…** next to it and pick the right level and view. **Automatic** puts it back. Your fix applies to every show at that venue.
+
+### A general-admission show
+
+Venues without assigned seats show one row per area (for example General Admission, Balcony), with the lowest price and tickets left, or **Sold out**.
+
+### Other things to know
+
+- **Placeholder listings** (seat numbers 9000 and up) are sellers holding a spot without real seats. They're left out of the prices, and the page says how many were skipped.
+- **Gone** listings sold or were pulled since the last check. **New** listings appeared since then. That's a rough sign of how fast tickets are moving.
+- **One check per venue** is enough to learn its seat map. Other shows you watch at the same venue use it too.
+
+## Back up your data
+
+Your history lives only in this Chrome profile. If Chrome is reinstalled or the profile is removed, it's gone.
+
+- Click **Export data** on the charts page now and then. It saves one file with everything. The page nudges you after 14 days.
+- **Import a backup file** restores a backup, or merges one into what you have. Nothing is duplicated.
+
+## Troubleshooting
+
+- **The button says to open a StubHub event page:** you're on a different site or a StubHub page that isn't a single event. Open the event itself.
+- **"Interrupted — try again":** the tab was closed or reloaded during the check. Click **Price check** again.
+- **No reminder:** Chrome was closed at that time, notifications are blocked for Chrome, or every show was already checked today.
+- **My data disappeared after updating:** you probably loaded the new version from a different folder. Load it from the original folder, or import your latest backup.

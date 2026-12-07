@@ -1,0 +1,10 @@
+node_modules/
+.superpowers/
+.DS_Store
+test/fixtures/*_files/
+
+# Data exports from the extension (personal data; never commit)
+exports/
+
+# Design notes and plans from building this (kept local, not published)
+docs/superpowers/

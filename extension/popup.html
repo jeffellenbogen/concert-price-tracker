@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Ticket Price Tracker</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header><h1>Ticket Price Tracker</h1></header>
+  <main>
+    <p id="loading" class="muted">Looking at this page…</p>
+
+    <section id="list-view" hidden>
+      <p class="muted" id="list-hint">Open a StubHub event page to watch it.</p>
+      <ul id="shows"></ul>
+      <p id="no-shows" class="muted" hidden>No shows watched yet.</p>
+      <button id="open-charts" class="secondary">Open charts</button>
+    </section>
+
+    <form id="watch-view" hidden>
+      <p class="muted">Not watched yet. Check the details, then start tracking.</p>
+      <label>Name <input id="w-name" required></label>
+      <label>Venue <input id="w-venue"></label>
+      <div class="row">
+        <label>Date <input id="w-date" type="date" required></label>
+        <label>Time <input id="w-time" type="time" required></label>
+      </div>
+      <label>Time zone <select id="w-tz"></select></label>
+      <div class="row">
+        <label>Tickets <input id="w-qty" type="number" min="1" max="20" value="2" required></label>
+        <label>Run label <input id="w-label" placeholder="optional"></label>
+      </div>
+      <p id="w-error" class="error" hidden></p>
+      <button type="submit" id="w-submit">Watch this show</button>
+    </form>
+
+    <section id="check-view" hidden>
+      <h2 id="c-name"></h2>
+      <p class="muted" id="c-meta"></p>
+      <button id="c-check">Price check</button>
+      <p id="c-progress" class="muted" hidden></p>
+      <div id="c-result" hidden>
+        <p id="c-summary"></p>
+        <table id="c-table">
+          <thead><tr><th>Zone</th><th>Cheapest</th><th>Change</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <ul id="c-notices" class="notices"></ul>
+      <p id="c-error" class="error" hidden></p>
+      <button id="c-charts" class="secondary">Open charts</button>
+    </section>
+  </main>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

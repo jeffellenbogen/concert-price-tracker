@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ticket Price Tracker · Charts</title>
+  <link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+  <header><h1>Ticket Price Tracker</h1></header>
+  <main>
+    <div id="nudge" class="banner" hidden>
+      <span>You haven't backed up your data recently. Export a copy so it can't get lost.</span>
+      <button id="nudge-export" type="button">Export now</button>
+    </div>
+
+    <p id="empty" class="muted" hidden>No shows yet. Open a StubHub event page and use the extension button to watch it.</p>
+    <div id="shows"></div>
+
+    <div id="home-extras">
+    <section id="compare-section" class="card" hidden>
+      <h2>Compare shows</h2>
+      <p class="muted">Median price as a percent of each show's price about this many days out (100% = baseline).</p>
+      <label>Baseline
+        <select id="baseline">
+          <option value="7">7 days out</option>
+          <option value="14">14 days out</option>
+          <option value="30">30 days out</option>
+        </select>
+      </label>
+      <div class="chart-box"><canvas id="compare-chart"></canvas></div>
+      <p id="compare-empty" class="muted" hidden>Not enough data yet. A show needs a snapshot near the baseline, or to be already inside it.</p>
+    </section>
+
+    <section class="card">
+      <h2>Reminder</h2>
+      <label class="check"><input id="reminder-on" type="checkbox"> Daily reminder to check prices</label>
+      <label>Time <input id="reminder-time" type="time"></label>
+      <button id="reminder-save" type="button">Save reminder</button>
+      <p id="reminder-status" class="muted" hidden></p>
+    </section>
+
+    <section class="card">
+      <h2>Backup</h2>
+      <p id="last-export" class="muted"></p>
+      <button id="export" type="button">Export data</button>
+      <p id="export-error" class="error" hidden></p>
+      <label>Import a backup file <input id="import-file" type="file" accept=".json,application/json"></label>
+      <p id="import-status" class="muted" hidden></p>
+      <p id="import-error" class="error" hidden></p>
+    </section>
+    </div>
+  </main>
+  <footer>Ticket Price Tracker v<span id="version"></span></footer>
+  <script src="vendor/chart.umd.js"></script>
+  <script type="module" src="dashboard.js"></script>
+</body>
+</html>

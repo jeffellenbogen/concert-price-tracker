@@ -1,0 +1,28 @@
+:root { color-scheme: dark; --velvet: #2b0e20; --panel: #3a1829; --gold: #ffc23d; --text: #f6ecf1; --muted: #c9a9b9; --bad: #ff8a80; --good: #7ee0a0; }
+* { box-sizing: border-box; }
+body { width: 360px; margin: 0; background: var(--velvet); color: var(--text); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { padding: 12px 14px 8px; border-bottom: 1px solid #5a2a42; }
+h1 { margin: 0; font-size: 16px; color: var(--gold); letter-spacing: .02em; }
+h2 { margin: 0 0 2px; font-size: 16px; }
+main { padding: 12px 14px 14px; }
+.muted { color: var(--muted); margin: 4px 0 10px; }
+.error { color: var(--bad); margin: 8px 0; }
+button { width: 100%; margin-top: 8px; padding: 10px; border: 0; border-radius: 8px; background: var(--gold); color: var(--velvet); font: inherit; font-weight: 700; cursor: pointer; }
+button:disabled { opacity: .55; cursor: default; }
+button.secondary { background: transparent; color: var(--gold); border: 1px solid var(--gold); }
+label { display: block; margin-bottom: 8px; color: var(--muted); font-size: 12px; flex: 1; }
+input, select { display: block; width: 100%; margin-top: 3px; padding: 7px 8px; border: 1px solid #6b3752; border-radius: 6px; background: var(--panel); color: var(--text); font: inherit; }
+.row { display: flex; gap: 8px; }
+ul { list-style: none; margin: 0 0 8px; padding: 0; }
+#shows li { padding: 8px 10px; margin-bottom: 6px; background: var(--panel); border-radius: 8px; }
+#shows .name { font-weight: 700; }
+#shows .sub { color: var(--muted); font-size: 12px; }
+#shows .open-link { display: inline-block; margin-top: 4px; color: var(--gold); font-size: 12px; text-decoration: none; }
+#shows .open-link:hover { text-decoration: underline; }
+table { width: 100%; border-collapse: collapse; margin: 6px 0; font-variant-numeric: tabular-nums; }
+th { text-align: left; color: var(--muted); font-size: 12px; font-weight: 600; padding: 4px 6px; }
+td { padding: 6px; border-top: 1px solid #5a2a42; font-size: 15px; }
+td:nth-child(n+2), th:nth-child(n+2) { text-align: right; }
+.up { color: var(--bad); } .down { color: var(--good); }
+.notices li { margin: 6px 0; padding: 6px 8px; border-left: 3px solid var(--gold); background: var(--panel); font-size: 13px; }
+[hidden] { display: none !important; }

@@ -1,0 +1,13 @@
+{
+  "name": "concert-price-tracker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"test/**/*.test.js\""
+  },
+  "devDependencies": {
+    "chart.js": "^4.6.2",
+    "fake-indexeddb": "^6.2.9",
+    "jsdom": "^29.1.1"
+  }
+}
