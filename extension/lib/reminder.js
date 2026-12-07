@@ -9,11 +9,14 @@ export function shouldCatchUp({ reminderOn, reminderTime, lastReminderDate }, no
   return now.getTime() >= t.getTime() && lastReminderDate !== localDateKey(now);
 }
 
-/** Notification text for the due shows. */
+/** chrome.notifications options for the due shows. It stays on screen until clicked or dismissed. */
 export function reminderNotification(shows) {
   const names = [...new Set(shows.map((s) => s.name))].join(', ');
   const n = shows.length;
   return {
+    type: 'basic',
+    iconUrl: 'icons/icon128.png',
+    requireInteraction: true,
     title: `Price check: ${names}`,
     message: n === 1 ? 'Click to open it and check prices.' : `Click to open all ${n} shows and check prices.`,
   };

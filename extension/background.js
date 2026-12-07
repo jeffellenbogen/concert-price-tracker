@@ -94,10 +94,7 @@ async function runReminder() {
   if (!settings.reminderOn) return;
   const due = dueShows(await getShows(), await lastTakenAtByShow(), now);
   if (!due.length) return;
-  const { title, message } = reminderNotification(due);
-  await chrome.notifications.create(NOTIFICATION_ID, {
-    type: 'basic', iconUrl: 'icons/icon128.png', title, message,
-  });
+  await chrome.notifications.create(NOTIFICATION_ID, reminderNotification(due));
 }
 
 async function startup() {

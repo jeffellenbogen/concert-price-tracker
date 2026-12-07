@@ -23,7 +23,7 @@ You need Google Chrome on a computer (Mac, Windows or Linux). It doesn't work on
 
 Chrome may warn you about developer-mode extensions. That's expected for extensions that aren't installed from the Chrome Web Store.
 
-**Mac users:** for reminders to show up, allow Chrome notifications in System Settings → Notifications → Google Chrome.
+**Mac users:** for reminders to show up, allow Chrome notifications in System Settings → Notifications → Google Chrome. To keep the daily reminder on screen until you dismiss it, set its Alert Style to **Persistent**. There are usually two "Google Chrome" entries; the second one handles notifications that should stay on screen, so change that one and your other Chrome notifications can stay temporary. See the [user guide](docs/user-guide.md#daily-reminder) for how to check which entry it is.
 
 ### Updating to a new version
 
@@ -58,7 +58,7 @@ npm test                  # Node 24 or newer
 node tools/make-icon.js   # regenerate extension/icons/
 ```
 
-`docs/notes/stubhub-page.md` describes what the page reader looks for. The version is in `extension/manifest.json` (currently 0.3.0) and shows at the bottom of the charts page.
+`docs/notes/stubhub-page.md` describes what the page reader looks for. The version is in `extension/manifest.json` (currently 0.3.1) and shows at the bottom of the charts page.
 
 ## License
 
