@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import { scrapePage } from '../extension/lib/scrape.js';
 import {
-  cityFromVenueLine, venueNameFromLine, dateParts, detectShow, buildStartsAt, withQuantity, eventLink,
+  cityFromVenueLine, venueNameFromLine, dateParts, detectShow, venueCorrection, moveVenueOverrides, buildStartsAt, withQuantity, eventLink,
   formatCents, formatDelta, buildCapture, buildRows, isCaptureStale, checkResult,
 } from '../extension/lib/capture.js';
 import { LEVELS } from '../extension/lib/groups.js';
@@ -134,6 +134,33 @@ test('detectShow GA: venue and city from JSON-LD', () => {
   assert.equal(d.venue, 'Demo Ballroom');
   assert.equal(d.city, 'Denver');
   assert.equal(d.name, 'Test Pattern & The Demo Tapes');
+});
+
+test('header fallback ignores a price line (how GA shows got venue "USD")', () => {
+  assert.equal(venueNameFromLine('From $185 USD'), '');
+  assert.equal(venueNameFromLine('USD'), '');
+  assert.equal(cityFromVenueLine('$262, USD'), '');
+  assert.equal(venueNameFromLine('Example Arena, New York, New York, USA'), 'Example Arena');
+  const noLd = { ...gaScrape(), jsonLdEvent: null, header: { ...gaScrape().header, venueLine: 'From $185 USD' } };
+  assert.equal(detectShow(noLd, '1').venue, '');
+});
+
+test('venueCorrection: a price check fixes a stored venue from the page\'s JSON-LD', () => {
+  const ga = gaScrape();
+  assert.deepEqual(venueCorrection({ venue: 'USD', city: '' }, ga), { venue: 'Demo Ballroom', city: 'Denver' });
+  assert.deepEqual(venueCorrection({ venue: 'USD', city: 'Denver' }, ga), { venue: 'Demo Ballroom' });
+  assert.equal(venueCorrection({ venue: 'Demo Ballroom', city: 'Denver' }, ga), null);
+  // Without JSON-LD the stored venue is kept: the header line is not trusted enough to overwrite it.
+  assert.equal(venueCorrection({ venue: 'USD', city: '' }, { ...ga, jsonLdEvent: null }), null);
+  assert.equal(venueCorrection({ venue: 'USD', city: '' }, { ...ga, jsonLdEvent: { name: 'X' } }), null);
+});
+
+test('moveVenueOverrides: Move-to fixes follow a renamed venue', () => {
+  const o = { USD: { 'Pit': { level: 'Floor', view: 'All' } }, Arena: { '113': { level: 'Lower', view: 'Side, near' } } };
+  assert.deepEqual(moveVenueOverrides(o, 'USD', 'Demo Ballroom'), { Arena: o.Arena, 'Demo Ballroom': o.USD });
+  assert.equal(moveVenueOverrides(o, 'Nowhere', 'Demo Ballroom'), null, 'nothing to move');
+  assert.equal(moveVenueOverrides({ ...o, 'Demo Ballroom': {} }, 'USD', 'Demo Ballroom'), null, 'never overwrites the new venue\'s own fixes');
+  assert.equal(moveVenueOverrides(undefined, 'USD', 'X'), null);
 });
 
 test('buildCapture: empty and skipped notices', () => {

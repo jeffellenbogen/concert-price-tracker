@@ -7,11 +7,15 @@ import { summarizeChange } from './series.js';
 
 /** "Example Arena, New York, New York, USA" -> "Example Arena". */
 export function venueNameFromLine(line) {
-  return String(line || '').split(',')[0].trim();
+  return looksLikePrice(line) ? '' : String(line || '').split(',')[0].trim();
 }
+
+// On general-admission pages the header line beside the name is a price ("From $185 USD"), not a venue.
+const looksLikePrice = (line) => /\$|\b(USD|CAD|EUR|GBP|AUD|MXN)\b/.test(String(line || ''));
 
 /** "Example Arena, New York, New York, USA" -> "New York" ('' if there is no city part). */
 export function cityFromVenueLine(line) {
+  if (looksLikePrice(line)) return '';
   const parts = String(line || '').split(',').map((p) => p.trim());
   return parts.length >= 2 ? parts[1] : '';
 }
@@ -51,6 +55,29 @@ export function detectShow(scrape, eventId) {
     suggestedTimeZone: guessTimeZone(city),
     quantity: scrape.quantity ?? 2,
   };
+}
+
+/**
+ * Venue/city fields to correct on a watched show from the page's JSON-LD (the structured source), or null.
+ * Shows watched before v0.2.0 could have a venue read from a GA page's price line ("USD"). The header line
+ * is never used here, so a page without JSON-LD leaves the stored venue alone.
+ */
+export function venueCorrection(show, scrape) {
+  const loc = scrape && scrape.jsonLdEvent && scrape.jsonLdEvent.location;
+  const venue = loc && typeof loc.name === 'string' ? loc.name.trim() : '';
+  if (!venue) return null;
+  const city = (loc.address && typeof loc.address.addressLocality === 'string' && loc.address.addressLocality.trim()) || '';
+  const out = {};
+  if (venue !== show.venue) out.venue = venue;
+  if (city && city !== show.city) out.city = city;
+  return Object.keys(out).length ? out : null;
+}
+
+/** groupOverrides with venue `from`'s Move-to fixes moved to `to`, or null if there is nothing to move (never overwrites `to`'s). */
+export function moveVenueOverrides(overrides, from, to) {
+  if (!overrides || !overrides[from] || overrides[to] || from === to) return null;
+  const { [from]: moved, ...rest } = overrides;
+  return { ...rest, [to]: moved };
 }
 
 /** ISO startsAt with offset, or null if the parts are not a real date/time. */
