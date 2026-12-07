@@ -2,11 +2,11 @@
 import { loadAllListings, scrapePage } from './lib/scrape.js';
 import { eventIdFromUrl } from './lib/eventinfo.js';
 import { mapForShow } from './lib/groups.js';
-import { detectShow, buildCapture, checkResult, withQuantity, shouldSaveSeatMap } from './lib/capture.js';
+import { detectShow, buildCapture, checkResult, withQuantity, shouldSaveSeatMap, venueCorrection, moveVenueOverrides } from './lib/capture.js';
 import { localDateKey, dueShows, showsToFinish, nextReminderAt } from './lib/due.js';
 import { shouldCatchUp, reminderNotification } from './lib/reminder.js';
 import {
-  getSettings, getShows, getShowByEventId, updateShow, watchShow,
+  getSettings, saveSettings, getShows, getShowByEventId, updateShow, watchShow,
   getLatestSnapshot, saveSnapshot, lastTakenAtByShow,
 } from './lib/store.js';
 
@@ -49,10 +49,21 @@ async function doPriceCheck(tabId) {
     await setCapture(tabId, { state: 'running', startedAt, step: 'Reading listings…' });
     const scrape = await runScript(tabId, scrapePage);
     const eventId = scrape && eventIdFromUrl(scrape.url);
-    const show = eventId && (await getShowByEventId(eventId));
+    let show = eventId && (await getShowByEventId(eventId));
     if (!show) return setCapture(tabId, { state: 'error', message: 'This show is not being watched yet.' });
 
-    const settings = await getSettings();
+    let settings = await getSettings();
+    // Correct a venue saved wrong when the show was watched (e.g. "USD" from a GA page's price line), before
+    // grouping, so this check uses the right venue's seat map and Move-to fixes.
+    const fix = venueCorrection(show, scrape);
+    if (fix) {
+      if (fix.venue) {
+        const moved = moveVenueOverrides(settings.groupOverrides, show.venue, fix.venue);
+        if (moved) { await saveSettings({ groupOverrides: moved }); settings = { ...settings, groupOverrides: moved }; }
+      }
+      await updateShow(show.id, fix);
+      show = { ...show, ...fix };
+    }
     const borrowed = scrape.seatMap ? null : mapForShow(show, await getShows()).seatMap;
     const cap = buildCapture({ show, scrape, settings, complete: !!(load && load.complete), borrowedSeatMap: borrowed });
     const snap = await saveSnapshot({
