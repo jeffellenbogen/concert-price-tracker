@@ -63,18 +63,35 @@ function baseOptions({ yTitle, yFmt, ranges, xTitle = 'Days until show' }) {
 
 function legendLabels(chart) {
   return Chart.defaults.plugins.legend.labels.generateLabels(chart)
-    .map((item) => ({ ...item, pointStyle: chart.data.datasets[item.datasetIndex]?.type === 'bar' ? 'rect' : 'line' }));
+    .map((item) => {
+      const ds = chart.data.datasets[item.datasetIndex];
+      return ds?.type === 'bar' ? { ...item, pointStyle: 'rect' } : { ...item, pointStyle: 'line', lineWidth: 3, lineDash: ds?.borderDash || [] };
+    });
 }
+
+const dayHourTick = (v) => {
+  const hours = Math.round(v * 24);
+  const d = Math.floor(hours / 24);
+  const h = hours % 24;
+  return h ? `${d}d ${h}h` : `${d}d`;
+};
 
 /** Within 2 days of the show, count hours instead of days: points keep x = days out, and the axis is rescaled here. */
 function applyTimeAxis(config) {
   const xs = config.data.datasets.flatMap((d) => d.data.map((p) => p.x));
-  if (timeUnit(xs) !== 'hours') return;
   const { scales, plugins } = config.options;
+  if (timeUnit(xs) !== 'hours') {
+    // Checks spanning under 3 days, further out: label days and hours ("27d 6h") so the axis isn't a single "27".
+    const span = xs.length ? Math.max(...xs) - Math.min(...xs) : 3;
+    if (scales.x.max == null && span < 3) scales.x.ticks = { stepSize: (span < 0.5 ? 2 : span < 1.5 ? 6 : 12) / 24, callback: dayHourTick };
+    return;
+  }
   for (const d of config.data.datasets) d.data = d.data.map((p) => ({ ...p, x: p.x * 24 }));
   scales.x.title.text = 'Hours until show';
-  scales.x.ticks = { stepSize: 6, callback: (v) => (Math.abs(v - Math.round(v)) < 1e-6 ? Math.round(v) : '') };
-  if (plugins.gapShade) plugins.gapShade.ranges = plugins.gapShade.ranges.map((r) => ({ from: r.from * 24, to: r.to * 24 }));
+  const spanHours = (Math.max(...xs) - Math.min(...xs)) * 24;
+  scales.x.ticks = { stepSize: spanHours <= 12 ? 2 : 6, callback: (v) => (Math.abs(v - Math.round(v)) < 1e-6 ? Math.round(v) : '') };
+  if (scales.x.max != null) scales.x.max = 48; // a fixed window (Compare's 30 days) becomes the last 2 days
+  if (plugins.gapShade) plugins.gapShade.ranges =plugins.gapShade.ranges.map((r) => ({ from: r.from * 24, to: r.to * 24 }));
   plugins.tooltip.callbacks.title = (items) => timeOutLabel(items[0].parsed.x / 24);
 }
 
@@ -550,7 +567,9 @@ function renderCompare(items = compareItems) {
     };
   });
   const yTitle = metric === 'lowest' ? 'Lowest price ($)' : 'Median price ($)';
-  makeChart($('compare-chart'), { type: 'line', data: { datasets }, options: baseOptions({ yTitle, yFmt: (v) => `$${v}` }) });
+  const options = baseOptions({ yTitle, yFmt: (v) => `$${v}` });
+  Object.assign(options.scales.x, { min: 0, max: 30 }); // always the whole final month
+  makeChart($('compare-chart'), { type: 'line', data: { datasets }, options });
 }
 
 let renderGen = 0;

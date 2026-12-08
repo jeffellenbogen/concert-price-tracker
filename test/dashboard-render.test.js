@@ -413,6 +413,8 @@ test('compare chart: show and ticket-type chips pick the lines', async () => {
   const yTitle = () => Chart.configs.filter((c) => c.id === 'compare-chart').at(-1).cfg.options.scales.y.title.text;
   assert.deepEqual(onText('Price'), ['Median']);
   assert.equal(yTitle(), 'Median price ($)');
+  const x = Chart.configs.filter((c) => c.id === 'compare-chart').at(-1).cfg.options.scales.x;
+  assert.deepEqual([x.min, x.max, x.title.text], [0, 30, 'Days until show']);
   chips('Price').find((c) => c.textContent === 'Lowest').click();
   await settle();
   assert.deepEqual(onText('Price'), ['Lowest']);
