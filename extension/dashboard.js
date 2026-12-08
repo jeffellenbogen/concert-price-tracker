@@ -6,7 +6,7 @@ import { LEVELS, SEAT_TYPES, seatTypesFor, prepareMap, groupFor, mapForShow } fr
 import { eventLink } from './lib/capture.js';
 import { isPlaceholder, groupSeries } from './lib/stats.js';
 import {
-  gapRanges, sortRows, needsExportNudge, groupRuns, splitFinished, showSummary, latestRows, compareLabel, compareDash, compareShowOn, shortDate, checkedStatus,
+  gapRanges, sortRows, needsExportNudge, groupRuns, splitFinished, showSummary, latestRows, compareLabel, compareDash, compareShowOn, shortDate, checkedStatus, timeUnit, timeOutLabel,
   gridModel, tierModel, tierGroupOf, moveTargets, sectionRows, latestAndPrev, listingsOf,
 } from './lib/dashboard-logic.js';
 
@@ -52,15 +52,34 @@ function baseOptions({ yTitle, yFmt, ranges, xTitle = 'Days until show' }) {
       y: { beginAtZero: false, title: { display: true, text: yTitle }, ticks: { callback: yFmt } },
     },
     plugins: {
-      legend: { labels: { boxWidth: 12, font: { size: 11 } } },
+      // Legend samples drawn as short lines in each line's dash pattern (bars get a box).
+      legend: { labels: { boxWidth: 12, font: { size: 11 }, usePointStyle: true, pointStyleWidth: 28, generateLabels: legendLabels } },
       gapShade: { ranges: ranges || [] },
-      tooltip: { callbacks: { title: (items) => `${items[0].parsed.x.toFixed(1)} days out` } },
+      tooltip: { callbacks: { title: (items) => timeOutLabel(items[0].parsed.x) } },
     },
   };
 }
 
+function legendLabels(chart) {
+  return Chart.defaults.plugins.legend.labels.generateLabels(chart)
+    .map((item) => ({ ...item, pointStyle: chart.data.datasets[item.datasetIndex]?.type === 'bar' ? 'rect' : 'line' }));
+}
+
+/** Within 2 days of the show, count hours instead of days: points keep x = days out, and the axis is rescaled here. */
+function applyTimeAxis(config) {
+  const xs = config.data.datasets.flatMap((d) => d.data.map((p) => p.x));
+  if (timeUnit(xs) !== 'hours') return;
+  const { scales, plugins } = config.options;
+  for (const d of config.data.datasets) d.data = d.data.map((p) => ({ ...p, x: p.x * 24 }));
+  scales.x.title.text = 'Hours until show';
+  scales.x.ticks = { stepSize: 6, callback: (v) => (Math.abs(v - Math.round(v)) < 1e-6 ? Math.round(v) : '') };
+  if (plugins.gapShade) plugins.gapShade.ranges = plugins.gapShade.ranges.map((r) => ({ from: r.from * 24, to: r.to * 24 }));
+  plugins.tooltip.callbacks.title = (items) => timeOutLabel(items[0].parsed.x / 24);
+}
+
 function makeChart(canvas, config) {
   Chart.getChart(canvas)?.destroy(); // a canvas can only hold one chart
+  applyTimeAxis(config);
   const c = new Chart(canvas, { ...config, plugins: [gapPlugin] });
   charts.push(c);
   return c;
@@ -265,19 +284,22 @@ function detailChart(show, snaps, groupOf, key, ranges, isTiers) {
   if (!pts.length) return el('p', { class: 'muted' }, 'No priced checks for this group yet.');
   const y = (c) => (c == null ? null : c / 100);
   const datasets = [
-    { label: isTiers ? 'Price (from)' : 'Low', data: pts.map((p) => ({ x: p.daysOut, y: y(p.lowCents) })), borderColor: '#ffc23d', backgroundColor: '#ffc23d', pointRadius: 3, tension: 0.15, yAxisID: 'y' },
+    { label: isTiers ? 'Price (from)' : 'Low', data: pts.map((p) => ({ x: p.daysOut, y: y(p.lowCents) })), borderColor: '#ffc23d', backgroundColor: '#ffc23d', pointRadius: 3, tension: 0, yAxisID: 'y' },
   ];
   if (!isTiers) {
     datasets.push(
-      { label: 'Median', data: pts.map((p) => ({ x: p.daysOut, y: y(p.medianCents) })), borderColor: '#f6ecf1', backgroundColor: '#f6ecf1', borderDash: [5, 4], pointRadius: 2, tension: 0.15, yAxisID: 'y' },
-      { type: 'bar', label: 'Listings', data: pts.map((p) => ({ x: p.daysOut, y: p.count })), backgroundColor: 'rgba(201,169,185,0.28)', barThickness: 8, yAxisID: 'y2', order: 10 },
+      { label: 'Median', data: pts.map((p) => ({ x: p.daysOut, y: y(p.medianCents) })), borderColor: '#f6ecf1', backgroundColor: '#f6ecf1', borderDash: [2, 3], borderWidth: 2, pointRadius: 2, tension: 0, yAxisID: 'y' },
+      { type: 'bar', label: 'Listings at each check', data: pts.map((p) => ({ x: p.daysOut, y: p.count })), backgroundColor: 'rgba(201,169,185,0.28)', barThickness: 8, yAxisID: 'y2', order: 10 },
     );
   }
   const options = baseOptions({ yTitle: 'Price ($)', yFmt: (v) => `$${v}`, ranges });
   if (!isTiers) options.scales.y2 = { position: 'right', beginAtZero: true, grid: { drawOnChartArea: false }, title: { display: true, text: 'Listings' }, ticks: { precision: 0 } };
   const box = chartBox();
   makeChart(box.canvas, { type: 'line', data: { datasets }, options });
-  return box.box;
+  if (isTiers) return box.box;
+  const wrap = el('div');
+  wrap.append(box.box, el('p', { class: 'sub' }, 'Bars: how many listings were in this area at each check (not tickets sold).'));
+  return wrap;
 }
 
 function moveSelect(show, section) {
@@ -419,7 +441,7 @@ function renderShow(show, snaps, allShows) {
   else {
     const box = chartBox();
     chartCard.append(box.box);
-    const datasets = levels.map((z) => ({ label: z, data: series.zones[z].map((p) => ({ x: p.daysOut, y: p.medianCents / 100 })), borderColor: ZONE_COLORS[z], backgroundColor: ZONE_COLORS[z], pointRadius: 3, tension: 0.15 }));
+    const datasets = levels.map((z) => ({ label: z, data: series.zones[z].map((p) => ({ x: p.daysOut, y: p.medianCents / 100 })), borderColor: ZONE_COLORS[z], backgroundColor: ZONE_COLORS[z], pointRadius: 3, tension: 0 }));
     makeChart(box.canvas, { type: 'line', data: { datasets }, options: baseOptions({ yTitle: 'Median price ($)', yFmt: (v) => `$${v}`, ranges }) });
   }
   host.append(chartCard);
@@ -517,7 +539,7 @@ function renderCompare(items = compareItems) {
       data: l.points.map((p) => ({ x: p.daysOut, y: Math.round(p.pct * 10) / 10 })),
       borderColor: color, backgroundColor: color,
       borderDash: compareDash(l),
-      pointRadius: 2, tension: 0.15,
+      pointRadius: 2, tension: 0,
     };
   });
   makeChart($('compare-chart'), { type: 'line', data: { datasets }, options: baseOptions({ yTitle: '% of baseline', yFmt: (v) => `${v}%` }) });

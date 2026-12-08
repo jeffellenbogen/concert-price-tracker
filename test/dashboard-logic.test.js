@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import { SEAT_TYPES } from '../extension/lib/groups.js';
-import { gapRanges, sortRows, needsExportNudge, groupRuns, splitFinished, showSummary, latestRows, compareLabel, compareDash, compareShowOn, checkedStatus, gridModel, tierModel, moveTargets, sectionRows } from '../extension/lib/dashboard-logic.js';
+import { gapRanges, sortRows, needsExportNudge, groupRuns, splitFinished, showSummary, latestRows, compareLabel, compareDash, compareShowOn, checkedStatus, gridModel, tierModel, moveTargets, sectionRows, timeUnit, timeOutLabel } from '../extension/lib/dashboard-logic.js';
 import { scrapePage } from '../extension/lib/scrape.js';
 import { normalizeListing } from '../extension/lib/parse.js';
 import { SEATED_VIEWS } from '../extension/lib/groups.js';
@@ -323,4 +323,18 @@ test('checkedStatus: green today, yellow yesterday, red older, by calendar day',
   assert.equal(checkedStatus({ status: 'paused' }, at(4, 15), now).tone, 'off');
   assert.equal(checkedStatus({ status: 'finished' }, at(7, 8), now).tone, 'off');
   assert.equal(checkedStatus({ status: 'finished' }, null, now).tone, 'off');
+});
+
+test('timeUnit: hours when every point is at most 2 days out', () => {
+  assert.equal(timeUnit([1.5, 0.2]), 'hours');
+  assert.equal(timeUnit([2, 0]), 'hours');
+  assert.equal(timeUnit([2.01, 0]), 'days');
+  assert.equal(timeUnit([]), 'days');
+});
+
+test('timeOutLabel: days far out, hours and minutes in the last day', () => {
+  assert.equal(timeOutLabel(3.43), '3.4 days out');
+  assert.equal(timeOutLabel(5.2 / 24), '5 h out');
+  assert.equal(timeOutLabel(0.75 / 24), '45 min out');
+  assert.equal(timeOutLabel(-0.1), 'started');
 });
