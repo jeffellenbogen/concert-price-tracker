@@ -2,7 +2,7 @@ process.env.TZ = 'America/Denver';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { zoneSeries, compareShows, summarizeChange } = await import('../extension/lib/series.js');
+const { zoneSeries, compareLines, summarizeChange } = await import('../extension/lib/series.js');
 
 const STARTS = '2027-01-09T19:30:00-05:00';
 const snap = (takenAt, prices, o = {}) => ({
@@ -49,29 +49,27 @@ test('no gap for consecutive days or one snapshot', () => {
 
 const mkItem = (id, startsAt, pts) => ({
   show: { id, name: 'Sample Band', startsAt },
-  series: { zones: { Lower: pts.map(([daysOut, medianCents]) => ({ takenAt: 'x', daysOut, minCents: medianCents, medianCents, count: 1 })) }, totals: [], gaps: [] },
+  series: { zones: { Lower: pts.map(([daysOut, medianCents, minCents = medianCents]) => ({ takenAt: 'x', daysOut, minCents, medianCents, count: 1 })) }, totals: [], gaps: [] },
 });
 
-test('baseline fixed at 14 days', () => {
-  const r = compareShows([mkItem('a', STARTS, [[20, 200], [14, 100], [7, 150]])], 14);
+test('compareLines: median price over the final 30 days', () => {
+  const r = compareLines([mkItem('a', STARTS, [[40, 300], [30, 200], [10, 150], [-0.5, 120]])]);
   assert.equal(r.length, 1);
-  assert.equal(r[0].baselineFrom, 'fixed');
   assert.equal(r[0].label, 'Sample Band · 2027-01-09');
   assert.equal(r[0].name, 'Sample Band');
   assert.equal(r[0].date, '2027-01-09');
   assert.equal(r[0].showId, 'a');
   assert.equal(r[0].zone, 'Lower');
-  assert.deepEqual(r[0].points.map((p) => p.pct), [200, 100, 150]);
+  assert.deepEqual(r[0].points, [{ daysOut: 30, cents: 200 }, { daysOut: 10, cents: 150 }]);
 });
 
-test('baseline first when first seen 5 days out', () => {
-  const r = compareShows([mkItem('a', STARTS, [[5, 200], [3, 100]])], 14);
-  assert.equal(r[0].baselineFrom, 'first');
-  assert.deepEqual(r[0].points.map((p) => p.pct), [100, 50]);
+test('compareLines: lowest price, skipping checks with no price', () => {
+  const r = compareLines([mkItem('a', STARTS, [[20, 200, 90], [10, 150, null], [5, 140, 80]])], { metric: 'lowest' });
+  assert.deepEqual(r[0].points, [{ daysOut: 20, cents: 90 }, { daysOut: 5, cents: 80 }]);
 });
 
-test('omitted when show far away with no baseline point', () => {
-  assert.deepEqual(compareShows([mkItem('a', STARTS, [[30, 200], [25, 100]])], 14), []);
+test('compareLines: no line for a show with no checks in its final 30 days', () => {
+  assert.deepEqual(compareLines([mkItem('a', STARTS, [[45, 200], [31, 100]])]), []);
 });
 
 test('summarizeChange skips sold-out (null price) and orders by LEVELS', () => {

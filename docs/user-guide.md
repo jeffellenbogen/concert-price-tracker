@@ -65,14 +65,17 @@ Under each show, the last-checked time is colored so you can see what needs a ch
 
 To stop tracking a show, click **Remove** under its StubHub link, or on the show's own page. You'll be asked to confirm first, because removing deletes the show and all its saved checks. Export first if you want a copy. **Pause** on the show's page stops reminders but keeps the history.
 
-**Compare shows** plots each show's median price as a percent of what it was about 7, 14 or 30 days out (you pick). Use it to spot patterns across shows, like "prices drop about 20% in the last week".
+**Compare shows** plots each show's price over its final 30 days, lined up by days until the show. Use it to see how prices moved as each show got closer, for example whether they dropped in the last week.
 
 Click the chips above the chart to choose what it shows:
 
 - **Shows:** each show you watch. Upcoming shows start on and finished ones start off. Each show keeps one color.
 - **Tickets:** **All seats** (the whole show) plus ticket types: **Floor GA** (standing: pit, general admission), **Floor seated**, **Lower**, **Middle**, **Upper**, **Balcony** and **Other**. Each type has its own line style. Only **All seats** is on at first.
+- **Price:** **Median** (the typical price) or **Lowest** (the cheapest ticket to get in the door).
 
-Your picks are saved. If a show has no check near the baseline yet, the chart measures it from its first check, and a note under the chart says which shows that applies to.
+Your picks are saved. Checks from more than 30 days before a show aren't on this chart.
+
+**Time on the charts:** the bottom of each chart counts days until the show. When everything on a chart is within 2 days of the show, it counts hours instead. Point at a dot to see its exact time, like "5 h out".
 
 ### A show with assigned seats
 
@@ -84,7 +87,7 @@ The show page is a grid:
 - The arrow and color show the change since your last check on an earlier day. **Green** is cheaper, **red** is pricier.
 - A faded box has only one or two listings, so its price can jump around.
 
-Click a box to see its price history and the sections in it.
+Click a box to see its price history and the sections in it. The solid line is the lowest price, the dotted line is the median, and the bars count how many listings were in that area at each check (not tickets sold).
 
 The grouping comes from StubHub's seat map. If a section lands in the wrong box, click **Move to…** next to it and pick the right level and view. **Automatic** puts it back. Your fix applies to every show at that venue.
 

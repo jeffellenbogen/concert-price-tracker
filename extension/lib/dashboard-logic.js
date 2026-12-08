@@ -121,6 +121,18 @@ export function compareLabel(line, { withName = false } = {}) {
 export function compareDash(line) {
   return SEAT_DASH[SEAT_TYPES.indexOf(line.zone)] ?? [];
 }
+/** Time axis unit for a chart: hours when every point is within 2 days of the show, else days. */
+export function timeUnit(daysOutValues) {
+  return daysOutValues.length > 0 && daysOutValues.every((d) => d <= 2) ? 'hours' : 'days';
+}
+/** Tooltip time for a point: "3.4 days out", "5 h out" in the last day, "45 min out" in the last hour. */
+export function timeOutLabel(daysOut) {
+  if (daysOut < 0) return 'started';
+  const hours = daysOut * 24;
+  if (hours < 1) return `${Math.round(hours * 60)} min out`;
+  if (daysOut < 1) return `${Math.round(hours)} h out`;
+  return `${daysOut.toFixed(1)} days out`;
+}
 /** Whether a show is on the compare chart: its saved pick, else on unless finished. */
 export function compareShowOn(show, picks) {
   const pick = picks ? picks[show.id] : undefined;

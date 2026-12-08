@@ -1,12 +1,12 @@
 // Charts page: per-show trends, cross-show comparison, settings, backup. Pure logic lives in lib/dashboard-logic.js.
 import { getShows, getSnapshots, updateShow, removeShow, getSettings, saveSettings, exportParts, importAll } from './lib/store.js';
-import { zoneSeries, compareShows } from './lib/series.js';
+import { zoneSeries, compareLines } from './lib/series.js';
 import { localDateKey } from './lib/due.js';
 import { LEVELS, SEAT_TYPES, seatTypesFor, prepareMap, groupFor, mapForShow } from './lib/groups.js';
 import { eventLink } from './lib/capture.js';
 import { isPlaceholder, groupSeries } from './lib/stats.js';
 import {
-  gapRanges, sortRows, needsExportNudge, groupRuns, splitFinished, showSummary, latestRows, compareLabel, compareDash, compareShowOn, shortDate, checkedStatus,
+  gapRanges, sortRows, needsExportNudge, groupRuns, splitFinished, showSummary, latestRows, compareLabel, compareDash, compareShowOn, shortDate, checkedStatus, timeUnit, timeOutLabel,
   gridModel, tierModel, tierGroupOf, moveTargets, sectionRows, latestAndPrev, listingsOf,
 } from './lib/dashboard-logic.js';
 
@@ -14,6 +14,7 @@ const $ = (id) => document.getElementById(id);
 const dollars = (c) => `$${(c / 100).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 const fmtDate = (iso) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 const ZONE_COLORS = { Floor: '#c792ea', Lower: '#ffc23d', Middle: '#7ee0a0', Upper: '#6ec6ff', Balcony: '#f6a96b', Other: '#9be3e0' };
+const COMPARE_METRICS = [['median', 'Median'], ['lowest', 'Lowest']];
 const SHOW_COLORS = ['#ffc23d', '#7ee0a0', '#6ec6ff', '#ff8a80', '#c792ea', '#f6a96b', '#9be3e0', '#e0e07e'];
 
 Chart.defaults.color = '#c9a9b9';
@@ -52,15 +53,51 @@ function baseOptions({ yTitle, yFmt, ranges, xTitle = 'Days until show' }) {
       y: { beginAtZero: false, title: { display: true, text: yTitle }, ticks: { callback: yFmt } },
     },
     plugins: {
-      legend: { labels: { boxWidth: 12, font: { size: 11 } } },
+      // Legend samples drawn as short lines in each line's dash pattern (bars get a box).
+      legend: { labels: { boxWidth: 12, font: { size: 11 }, usePointStyle: true, pointStyleWidth: 28, generateLabels: legendLabels } },
       gapShade: { ranges: ranges || [] },
-      tooltip: { callbacks: { title: (items) => `${items[0].parsed.x.toFixed(1)} days out` } },
+      tooltip: { callbacks: { title: (items) => timeOutLabel(items[0].parsed.x) } },
     },
   };
 }
 
+function legendLabels(chart) {
+  return Chart.defaults.plugins.legend.labels.generateLabels(chart)
+    .map((item) => {
+      const ds = chart.data.datasets[item.datasetIndex];
+      return ds?.type === 'bar' ? { ...item, pointStyle: 'rect' } : { ...item, pointStyle: 'line', lineWidth: 3, lineDash: ds?.borderDash || [] };
+    });
+}
+
+const dayHourTick = (v) => {
+  const hours = Math.round(v * 24);
+  const d = Math.floor(hours / 24);
+  const h = hours % 24;
+  return h ? `${d}d ${h}h` : `${d}d`;
+};
+
+/** Within 2 days of the show, count hours instead of days: points keep x = days out, and the axis is rescaled here. */
+function applyTimeAxis(config) {
+  const xs = config.data.datasets.flatMap((d) => d.data.map((p) => p.x));
+  const { scales, plugins } = config.options;
+  if (timeUnit(xs) !== 'hours') {
+    // Checks spanning under 3 days, further out: label days and hours ("27d 6h") so the axis isn't a single "27".
+    const span = xs.length ? Math.max(...xs) - Math.min(...xs) : 3;
+    if (scales.x.max == null && span < 3) scales.x.ticks = { stepSize: (span < 0.5 ? 2 : span < 1.5 ? 6 : 12) / 24, callback: dayHourTick };
+    return;
+  }
+  for (const d of config.data.datasets) d.data = d.data.map((p) => ({ ...p, x: p.x * 24 }));
+  scales.x.title.text = 'Hours until show';
+  const spanHours = (Math.max(...xs) - Math.min(...xs)) * 24;
+  scales.x.ticks = { stepSize: spanHours <= 12 ? 2 : 6, callback: (v) => (Math.abs(v - Math.round(v)) < 1e-6 ? Math.round(v) : '') };
+  if (scales.x.max != null) scales.x.max = 48; // a fixed window (Compare's 30 days) becomes the last 2 days
+  if (plugins.gapShade) plugins.gapShade.ranges =plugins.gapShade.ranges.map((r) => ({ from: r.from * 24, to: r.to * 24 }));
+  plugins.tooltip.callbacks.title = (items) => timeOutLabel(items[0].parsed.x / 24);
+}
+
 function makeChart(canvas, config) {
   Chart.getChart(canvas)?.destroy(); // a canvas can only hold one chart
+  applyTimeAxis(config);
   const c = new Chart(canvas, { ...config, plugins: [gapPlugin] });
   charts.push(c);
   return c;
@@ -265,19 +302,22 @@ function detailChart(show, snaps, groupOf, key, ranges, isTiers) {
   if (!pts.length) return el('p', { class: 'muted' }, 'No priced checks for this group yet.');
   const y = (c) => (c == null ? null : c / 100);
   const datasets = [
-    { label: isTiers ? 'Price (from)' : 'Low', data: pts.map((p) => ({ x: p.daysOut, y: y(p.lowCents) })), borderColor: '#ffc23d', backgroundColor: '#ffc23d', pointRadius: 3, tension: 0.15, yAxisID: 'y' },
+    { label: isTiers ? 'Price (from)' : 'Low', data: pts.map((p) => ({ x: p.daysOut, y: y(p.lowCents) })), borderColor: '#ffc23d', backgroundColor: '#ffc23d', pointRadius: 3, tension: 0, yAxisID: 'y' },
   ];
   if (!isTiers) {
     datasets.push(
-      { label: 'Median', data: pts.map((p) => ({ x: p.daysOut, y: y(p.medianCents) })), borderColor: '#f6ecf1', backgroundColor: '#f6ecf1', borderDash: [5, 4], pointRadius: 2, tension: 0.15, yAxisID: 'y' },
-      { type: 'bar', label: 'Listings', data: pts.map((p) => ({ x: p.daysOut, y: p.count })), backgroundColor: 'rgba(201,169,185,0.28)', barThickness: 8, yAxisID: 'y2', order: 10 },
+      { label: 'Median', data: pts.map((p) => ({ x: p.daysOut, y: y(p.medianCents) })), borderColor: '#f6ecf1', backgroundColor: '#f6ecf1', borderDash: [2, 3], borderWidth: 2, pointRadius: 2, tension: 0, yAxisID: 'y' },
+      { type: 'bar', label: 'Listings at each check', data: pts.map((p) => ({ x: p.daysOut, y: p.count })), backgroundColor: 'rgba(201,169,185,0.28)', barThickness: 8, yAxisID: 'y2', order: 10 },
     );
   }
   const options = baseOptions({ yTitle: 'Price ($)', yFmt: (v) => `$${v}`, ranges });
   if (!isTiers) options.scales.y2 = { position: 'right', beginAtZero: true, grid: { drawOnChartArea: false }, title: { display: true, text: 'Listings' }, ticks: { precision: 0 } };
   const box = chartBox();
   makeChart(box.canvas, { type: 'line', data: { datasets }, options });
-  return box.box;
+  if (isTiers) return box.box;
+  const wrap = el('div');
+  wrap.append(box.box, el('p', { class: 'sub' }, 'Bars: how many listings were in this area at each check (not tickets sold).'));
+  return wrap;
 }
 
 function moveSelect(show, section) {
@@ -419,7 +459,7 @@ function renderShow(show, snaps, allShows) {
   else {
     const box = chartBox();
     chartCard.append(box.box);
-    const datasets = levels.map((z) => ({ label: z, data: series.zones[z].map((p) => ({ x: p.daysOut, y: p.medianCents / 100 })), borderColor: ZONE_COLORS[z], backgroundColor: ZONE_COLORS[z], pointRadius: 3, tension: 0.15 }));
+    const datasets = levels.map((z) => ({ label: z, data: series.zones[z].map((p) => ({ x: p.daysOut, y: p.medianCents / 100 })), borderColor: ZONE_COLORS[z], backgroundColor: ZONE_COLORS[z], pointRadius: 3, tension: 0 }));
     makeChart(box.canvas, { type: 'line', data: { datasets }, options: baseOptions({ yTitle: 'Median price ($)', yFmt: (v) => `$${v}`, ranges }) });
   }
   host.append(chartCard);
@@ -464,7 +504,7 @@ function chip(text, on, onclick, color) {
 }
 
 /** Show and ticket-type chips above the compare chart; each click saves the pick and redraws only the chart. */
-function renderComparePicks(items, picks, available, types) {
+function renderComparePicks(items, picks, available, types, metric) {
   const pickShow = (id, on) => async () => {
     settings.compareShowPicks = { ...picks, [id]: !on };
     renderCompare();
@@ -475,6 +515,12 @@ function renderComparePicks(items, picks, available, types) {
     renderCompare();
     await saveSettings({ compareTypes: settings.compareTypes });
   };
+  const pickMetric = (m) => async () => {
+    if (m === metric) return; // one choice is always on
+    settings.compareMetric = m;
+    renderCompare();
+    await saveSettings({ compareMetric: m });
+  };
   $('compare-picks').replaceChildren(
     el('div', { class: 'chips', role: 'group', 'aria-label': 'Shows' }, el('span', { class: 'chips-label' }, 'Shows'),
       ...items.map(({ show }, i) => {
@@ -483,6 +529,8 @@ function renderComparePicks(items, picks, available, types) {
       })),
     el('div', { class: 'chips', role: 'group', 'aria-label': 'Tickets' }, el('span', { class: 'chips-label' }, 'Tickets'),
       ...available.map((t) => { const on = types.includes(t); return chip(t, on, pickType(t, on)); })),
+    el('div', { class: 'chips', role: 'group', 'aria-label': 'Price' }, el('span', { class: 'chips-label' }, 'Price'),
+      ...COMPARE_METRICS.map(([m, text]) => chip(text, m === metric, pickMetric(m)))),
   );
 }
 
@@ -492,21 +540,19 @@ function renderCompare(items = compareItems) {
   if (!items.length) return;
   const picks = settings.compareShowPicks || {};
   const types = settings.compareTypes || ['All seats'];
+  const metric = settings.compareMetric === 'lowest' ? 'lowest' : 'median';
   const available = SEAT_TYPES.filter((t) => items.some((i) => i.series.zones[t]?.length));
-  renderComparePicks(items, picks, available, types);
+  renderComparePicks(items, picks, available, types, metric);
 
   const shown = items.filter((i) => compareShowOn(i.show, picks));
-  const lines = compareShows(shown, Number($('baseline').value)).filter((l) => types.includes(l.zone));
+  const lines = compareLines(shown, { metric }).filter((l) => types.includes(l.zone));
   const box = $('compare-chart').parentElement;
   Chart.getChart($('compare-chart'))?.destroy();
   $('compare-empty').textContent = !shown.length || !types.length
     ? 'Pick at least one show and one ticket type.'
-    : 'Not enough data yet. A show needs a check near the baseline, or to be already inside it.';
+    : 'No checks in the last 30 days before these shows yet.';
   $('compare-empty').hidden = lines.length > 0;
   box.hidden = lines.length === 0;
-  const firsts = [...new Set(lines.filter((l) => l.baselineFrom === 'first').map((l) => compareLabel({ ...l, zone: '' }, { withName: true }).replace(/ · $/, '')))];
-  $('compare-note').textContent = firsts.length ? `Measured from the first check (no check near the baseline yet): ${firsts.join(', ')}.` : '';
-  $('compare-note').hidden = !firsts.length || !lines.length;
   if (!lines.length) return;
 
   const withName = new Set(shown.map((i) => i.show.name)).size > 1;
@@ -514,13 +560,16 @@ function renderCompare(items = compareItems) {
     const color = SHOW_COLORS[items.findIndex((i) => i.show.id === l.showId) % SHOW_COLORS.length];
     return {
       label: compareLabel(l, { withName }),
-      data: l.points.map((p) => ({ x: p.daysOut, y: Math.round(p.pct * 10) / 10 })),
+      data: l.points.map((p) => ({ x: p.daysOut, y: Math.round(p.cents) / 100 })),
       borderColor: color, backgroundColor: color,
       borderDash: compareDash(l),
-      pointRadius: 2, tension: 0.15,
+      pointRadius: 2, tension: 0,
     };
   });
-  makeChart($('compare-chart'), { type: 'line', data: { datasets }, options: baseOptions({ yTitle: '% of baseline', yFmt: (v) => `${v}%` }) });
+  const yTitle = metric === 'lowest' ? 'Lowest price ($)' : 'Median price ($)';
+  const options = baseOptions({ yTitle, yFmt: (v) => `$${v}` });
+  Object.assign(options.scales.x, { min: 0, max: 30 }); // always the whole final month
+  makeChart($('compare-chart'), { type: 'line', data: { datasets }, options });
 }
 
 let renderGen = 0;
@@ -551,7 +600,6 @@ async function render() {
   const items = [...shows].sort((a, b) => String(a.startsAt).localeCompare(String(b.startsAt)))
     .map((s) => ({ show: s, series: typeSeries(s, snapsByShow.get(s.id), shows) }));
 
-  $('baseline').value = String(settings.baselineDays);
   renderCompare(items);
 
   $('reminder-on').checked = !!settings.reminderOn;
@@ -565,11 +613,6 @@ function flash(id, text, isError = false) {
   e.hidden = !text;
   if (!isError) e.classList.add('ok');
 }
-
-$('baseline').addEventListener('change', async () => {
-  await saveSettings({ baselineDays: Number($('baseline').value) });
-  await render();
-});
 
 $('reminder-save').addEventListener('click', async () => {
   const time = $('reminder-time').value;

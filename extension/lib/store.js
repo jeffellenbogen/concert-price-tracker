@@ -94,7 +94,7 @@ async function tx(names, mode, fn) {
   return out;
 }
 
-const DEFAULT_SETTINGS = { reminderTime: '09:00', reminderOn: true, baselineDays: 14, groupOverrides: {}, lastExportAt: null, compareTypes: ['All seats'], compareShowPicks: {} };
+const DEFAULT_SETTINGS = { reminderTime: '09:00', reminderOn: true, compareMetric: 'median', groupOverrides: {}, lastExportAt: null, compareTypes: ['All seats'], compareShowPicks: {} };
 
 export async function watchShow({ site = 'stubhub', eventId, url, name, venue, city, startsAt, quantity = 2, runLabel = null }) {
   return tx(['shows'], 'readwrite', async ({ shows }) => {

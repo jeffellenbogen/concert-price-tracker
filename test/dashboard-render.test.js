@@ -409,6 +409,22 @@ test('compare chart: show and ticket-type chips pick the lines', async () => {
   assert.ok(labels().some((l) => l.endsWith(' · Lower')));
   assert.deepEqual((await store.getSettings()).compareTypes, ['All seats', 'Lower']);
 
+  // Price switch: median by default, lowest on click (saved); the chart is in dollars.
+  const yTitle = () => Chart.configs.filter((c) => c.id === 'compare-chart').at(-1).cfg.options.scales.y.title.text;
+  assert.deepEqual(onText('Price'), ['Median']);
+  assert.equal(yTitle(), 'Median price ($)');
+  const x = Chart.configs.filter((c) => c.id === 'compare-chart').at(-1).cfg.options.scales.x;
+  assert.deepEqual([x.min, x.max, x.title.text], [0, 30, 'Days until show']);
+  chips('Price').find((c) => c.textContent === 'Lowest').click();
+  await settle();
+  assert.deepEqual(onText('Price'), ['Lowest']);
+  assert.equal(yTitle(), 'Lowest price ($)');
+  assert.equal((await store.getSettings()).compareMetric, 'lowest');
+  chips('Price').find((c) => c.textContent === 'Lowest').click(); // clicking the current choice keeps it
+  await settle();
+  assert.deepEqual(onText('Price'), ['Lowest']);
+  assert.equal(doc.getElementById('baseline'), null);
+
   // Finished shows start off; turning every show off leaves a hint instead of a chart.
   assert.ok(chips('Shows').some((c) => c.getAttribute('aria-pressed') === 'false'));
   let on;
@@ -461,4 +477,36 @@ test('home rows: checked-time color and Remove with confirmation', async () => {
     assert.ok(!(await store.getShows()).some((s) => s.id === never.id));
     assert.equal(w.location.hash, '', 'stays on the home page');
   } finally { globalThis.confirm = origConfirm; }
+});
+
+// Charts: hours near the show, straight lines, legends that draw each line's style, and labeled Listings bars.
+test('charts: hours axis near the show, straight lines, line-style legends, labeled listings bars', async () => {
+  const w = await setupEnv();
+  await loadDashboard();
+  const doc = w.document;
+  const day = 86400000;
+  const arena = scrapeFixture('seated-arena.html', 'https://www.stubhub.com/sample-band-new-york-tickets-1-9-2027/event/900296317?quantity=2');
+  const { show } = await store.watchShow({ eventId: 'soon1', url: 'https://www.stubhub.com/x/event/soon1', name: 'Soon Band', venue: 'Example Arena', city: 'New York', startsAt: new Date(Date.now() + day / 2).toISOString() });
+  await store.updateShow(show.id, { seatMap: arena.seatMap, seatMapAt: new Date().toISOString() });
+  const listings = arena.items.map(normalizeListing);
+  await store.saveSnapshot({ showId: show.id, takenAt: new Date(Date.now() - day).toISOString(), quantity: 2, listings });
+  await store.saveSnapshot({ showId: show.id, takenAt: new Date().toISOString(), quantity: 2, listings });
+
+  Chart.configs.length = 0;
+  w.location.hash = `#show=${show.id}`;
+  await settle();
+  const level = Chart.configs.find((c) => c.cfg.data.datasets.some((d) => d.label === 'Lower'));
+  assert.equal(level.cfg.options.scales.x.title.text, 'Hours until show');
+  const xs = level.cfg.data.datasets.find((d) => d.label === 'Lower').data.map((p) => Math.round(p.x));
+  assert.deepEqual(xs, [36, 12]); // 1.5 and 0.5 days out
+  assert.equal(level.cfg.options.plugins.legend.labels.usePointStyle, true);
+
+  doc.querySelector('#shows .grid [data-key="Floor|Front"]').click();
+  await settle();
+  const detail = Chart.configs.find((c) => c.cfg.data.datasets.some((d) => d.label === 'Listings at each check'));
+  assert.ok(detail, 'listings bars are labeled');
+  assert.deepEqual(detail.cfg.data.datasets.find((d) => d.label === 'Median').borderDash, [2, 3]);
+  assert.match(doc.getElementById('shows').textContent, /Bars: how many listings were in this area at each check \(not tickets sold\)\./);
+
+  for (const c of Chart.configs) for (const d of c.cfg.data.datasets) if (d.type !== 'bar') assert.equal(d.tension, 0, `${d.label} is a straight line`);
 });

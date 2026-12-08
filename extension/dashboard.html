@@ -20,18 +20,10 @@
     <div id="home-extras">
     <section id="compare-section" class="card" hidden>
       <h2>Compare shows</h2>
-      <p class="muted">Median price as a percent of each show's price about this many days out (100% = baseline). Pick the shows and ticket types to compare. Each show has one color, and each ticket type its own line style.</p>
-      <label>Baseline
-        <select id="baseline">
-          <option value="7">7 days out</option>
-          <option value="14">14 days out</option>
-          <option value="30">30 days out</option>
-        </select>
-      </label>
+      <p class="muted">Each show's price over its final 30 days, lined up by days until the show. Pick the shows, ticket types and price to compare. Each show has one color, and each ticket type its own line style.</p>
       <div id="compare-picks"></div>
       <div class="chart-box"><canvas id="compare-chart"></canvas></div>
-      <p id="compare-empty" class="muted" hidden>Not enough data yet. A show needs a check near the baseline, or to be already inside it.</p>
-      <p id="compare-note" class="sub" hidden></p>
+      <p id="compare-empty" class="muted" hidden>No checks in the last 30 days before these shows yet.</p>
     </section>
 
     <section class="card">

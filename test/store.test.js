@@ -55,11 +55,11 @@ test('second save within 60s returns existing', async () => {
 
 test('settings defaults and merge', async () => {
   fresh();
-  assert.deepEqual(await store.getSettings(), { reminderTime: '09:00', reminderOn: true, baselineDays: 14, groupOverrides: {}, lastExportAt: null, compareTypes: ['All seats'], compareShowPicks: {} });
+  assert.deepEqual(await store.getSettings(), { reminderTime: '09:00', reminderOn: true, compareMetric: 'median', groupOverrides: {}, lastExportAt: null, compareTypes: ['All seats'], compareShowPicks: {} });
   await store.saveSettings({ reminderTime: '10:30' });
   const s = await store.getSettings();
   assert.equal(s.reminderTime, '10:30');
-  assert.equal(s.baselineDays, 14);
+  assert.equal(s.compareMetric, 'median');
 });
 
 test('export -> fresh DB import -> same counts; re-import all skipped; bad format throws', async () => {
@@ -202,7 +202,7 @@ test('export parts join into the same JSON; import puts raw HTML back', async ()
   assert.equal(data.format, 'ticket-tracker');
   assert.deepEqual(data.snapshots.map((s) => s.rawHtml), ['x', 'y']);
   assert.equal(data.listings.length, 2);
-  assert.equal(data.settings.baselineDays, 14);
+  assert.equal(data.settings.compareMetric, 'median');
 
   fresh();
   assert.deepEqual(await store.importAll(data), { shows: 1, snapshots: 2, skipped: 0 });
