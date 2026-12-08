@@ -1,6 +1,6 @@
 // Charts page: per-show trends, cross-show comparison, settings, backup. Pure logic lives in lib/dashboard-logic.js.
 import { getShows, getSnapshots, updateShow, removeShow, getSettings, saveSettings, exportParts, importAll } from './lib/store.js';
-import { zoneSeries, compareShows } from './lib/series.js';
+import { zoneSeries, compareLines } from './lib/series.js';
 import { localDateKey } from './lib/due.js';
 import { LEVELS, SEAT_TYPES, seatTypesFor, prepareMap, groupFor, mapForShow } from './lib/groups.js';
 import { eventLink } from './lib/capture.js';
@@ -14,6 +14,7 @@ const $ = (id) => document.getElementById(id);
 const dollars = (c) => `$${(c / 100).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 const fmtDate = (iso) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 const ZONE_COLORS = { Floor: '#c792ea', Lower: '#ffc23d', Middle: '#7ee0a0', Upper: '#6ec6ff', Balcony: '#f6a96b', Other: '#9be3e0' };
+const COMPARE_METRICS = [['median', 'Median'], ['lowest', 'Lowest']];
 const SHOW_COLORS = ['#ffc23d', '#7ee0a0', '#6ec6ff', '#ff8a80', '#c792ea', '#f6a96b', '#9be3e0', '#e0e07e'];
 
 Chart.defaults.color = '#c9a9b9';
@@ -486,7 +487,7 @@ function chip(text, on, onclick, color) {
 }
 
 /** Show and ticket-type chips above the compare chart; each click saves the pick and redraws only the chart. */
-function renderComparePicks(items, picks, available, types) {
+function renderComparePicks(items, picks, available, types, metric) {
   const pickShow = (id, on) => async () => {
     settings.compareShowPicks = { ...picks, [id]: !on };
     renderCompare();
@@ -497,6 +498,12 @@ function renderComparePicks(items, picks, available, types) {
     renderCompare();
     await saveSettings({ compareTypes: settings.compareTypes });
   };
+  const pickMetric = (m) => async () => {
+    if (m === metric) return; // one choice is always on
+    settings.compareMetric = m;
+    renderCompare();
+    await saveSettings({ compareMetric: m });
+  };
   $('compare-picks').replaceChildren(
     el('div', { class: 'chips', role: 'group', 'aria-label': 'Shows' }, el('span', { class: 'chips-label' }, 'Shows'),
       ...items.map(({ show }, i) => {
@@ -505,6 +512,8 @@ function renderComparePicks(items, picks, available, types) {
       })),
     el('div', { class: 'chips', role: 'group', 'aria-label': 'Tickets' }, el('span', { class: 'chips-label' }, 'Tickets'),
       ...available.map((t) => { const on = types.includes(t); return chip(t, on, pickType(t, on)); })),
+    el('div', { class: 'chips', role: 'group', 'aria-label': 'Price' }, el('span', { class: 'chips-label' }, 'Price'),
+      ...COMPARE_METRICS.map(([m, text]) => chip(text, m === metric, pickMetric(m)))),
   );
 }
 
@@ -514,21 +523,19 @@ function renderCompare(items = compareItems) {
   if (!items.length) return;
   const picks = settings.compareShowPicks || {};
   const types = settings.compareTypes || ['All seats'];
+  const metric = settings.compareMetric === 'lowest' ? 'lowest' : 'median';
   const available = SEAT_TYPES.filter((t) => items.some((i) => i.series.zones[t]?.length));
-  renderComparePicks(items, picks, available, types);
+  renderComparePicks(items, picks, available, types, metric);
 
   const shown = items.filter((i) => compareShowOn(i.show, picks));
-  const lines = compareShows(shown, Number($('baseline').value)).filter((l) => types.includes(l.zone));
+  const lines = compareLines(shown, { metric }).filter((l) => types.includes(l.zone));
   const box = $('compare-chart').parentElement;
   Chart.getChart($('compare-chart'))?.destroy();
   $('compare-empty').textContent = !shown.length || !types.length
     ? 'Pick at least one show and one ticket type.'
-    : 'Not enough data yet. A show needs a check near the baseline, or to be already inside it.';
+    : 'No checks in the last 30 days before these shows yet.';
   $('compare-empty').hidden = lines.length > 0;
   box.hidden = lines.length === 0;
-  const firsts = [...new Set(lines.filter((l) => l.baselineFrom === 'first').map((l) => compareLabel({ ...l, zone: '' }, { withName: true }).replace(/ · $/, '')))];
-  $('compare-note').textContent = firsts.length ? `Measured from the first check (no check near the baseline yet): ${firsts.join(', ')}.` : '';
-  $('compare-note').hidden = !firsts.length || !lines.length;
   if (!lines.length) return;
 
   const withName = new Set(shown.map((i) => i.show.name)).size > 1;
@@ -536,13 +543,14 @@ function renderCompare(items = compareItems) {
     const color = SHOW_COLORS[items.findIndex((i) => i.show.id === l.showId) % SHOW_COLORS.length];
     return {
       label: compareLabel(l, { withName }),
-      data: l.points.map((p) => ({ x: p.daysOut, y: Math.round(p.pct * 10) / 10 })),
+      data: l.points.map((p) => ({ x: p.daysOut, y: Math.round(p.cents) / 100 })),
       borderColor: color, backgroundColor: color,
       borderDash: compareDash(l),
       pointRadius: 2, tension: 0,
     };
   });
-  makeChart($('compare-chart'), { type: 'line', data: { datasets }, options: baseOptions({ yTitle: '% of baseline', yFmt: (v) => `${v}%` }) });
+  const yTitle = metric === 'lowest' ? 'Lowest price ($)' : 'Median price ($)';
+  makeChart($('compare-chart'), { type: 'line', data: { datasets }, options: baseOptions({ yTitle, yFmt: (v) => `$${v}` }) });
 }
 
 let renderGen = 0;
@@ -573,7 +581,6 @@ async function render() {
   const items = [...shows].sort((a, b) => String(a.startsAt).localeCompare(String(b.startsAt)))
     .map((s) => ({ show: s, series: typeSeries(s, snapsByShow.get(s.id), shows) }));
 
-  $('baseline').value = String(settings.baselineDays);
   renderCompare(items);
 
   $('reminder-on').checked = !!settings.reminderOn;
@@ -587,11 +594,6 @@ function flash(id, text, isError = false) {
   e.hidden = !text;
   if (!isError) e.classList.add('ok');
 }
-
-$('baseline').addEventListener('change', async () => {
-  await saveSettings({ baselineDays: Number($('baseline').value) });
-  await render();
-});
 
 $('reminder-save').addEventListener('click', async () => {
   const time = $('reminder-time').value;

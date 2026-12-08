@@ -409,6 +409,20 @@ test('compare chart: show and ticket-type chips pick the lines', async () => {
   assert.ok(labels().some((l) => l.endsWith(' · Lower')));
   assert.deepEqual((await store.getSettings()).compareTypes, ['All seats', 'Lower']);
 
+  // Price switch: median by default, lowest on click (saved); the chart is in dollars.
+  const yTitle = () => Chart.configs.filter((c) => c.id === 'compare-chart').at(-1).cfg.options.scales.y.title.text;
+  assert.deepEqual(onText('Price'), ['Median']);
+  assert.equal(yTitle(), 'Median price ($)');
+  chips('Price').find((c) => c.textContent === 'Lowest').click();
+  await settle();
+  assert.deepEqual(onText('Price'), ['Lowest']);
+  assert.equal(yTitle(), 'Lowest price ($)');
+  assert.equal((await store.getSettings()).compareMetric, 'lowest');
+  chips('Price').find((c) => c.textContent === 'Lowest').click(); // clicking the current choice keeps it
+  await settle();
+  assert.deepEqual(onText('Price'), ['Lowest']);
+  assert.equal(doc.getElementById('baseline'), null);
+
   // Finished shows start off; turning every show off leaves a hint instead of a chart.
   assert.ok(chips('Shows').some((c) => c.getAttribute('aria-pressed') === 'false'));
   let on;

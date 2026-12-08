@@ -60,33 +60,20 @@ export function zoneSeries(snapshots, startsAt, quantity, keysOf) {
   return { zones, totals, gaps: findGaps(snaps) };
 }
 
-export function compareShows(items, baselineDays) {
+/**
+ * Compare-chart lines: each show's price per ticket type over its final `windowDays` days, in cents.
+ * metric 'median' uses each check's median, 'lowest' its cheapest listing; checks with no price are left out.
+ */
+export function compareLines(items, { metric = 'median', windowDays = 30 } = {}) {
   const out = [];
   for (const { show, series } of items) {
-    const label = `${show.name} · ${String(show.startsAt).slice(0, 10)}`;
+    const date = String(show.startsAt).slice(0, 10);
     for (const zone of Object.keys(series.zones)) {
-      const pts = series.zones[zone];
-      if (!pts.length) continue;
-      let base = null;
-      let baselineFrom = 'fixed';
-      for (const p of pts) {
-        const dist = Math.abs(p.daysOut - baselineDays);
-        if (dist <= 1 && (!base || dist < Math.abs(base.daysOut - baselineDays))) base = p;
-      }
-      if (!base) {
-        if (pts[0].daysOut > baselineDays) continue; // show still far away: no baseline yet
-        base = pts[0];
-        baselineFrom = 'first';
-      }
-      out.push({
-        showId: show.id,
-        label,
-        name: show.name,
-        date: String(show.startsAt).slice(0, 10),
-        zone,
-        baselineFrom,
-        points: pts.map((p) => ({ daysOut: p.daysOut, pct: (p.medianCents / base.medianCents) * 100 })),
-      });
+      const points = series.zones[zone]
+        .filter((p) => p.daysOut >= 0 && p.daysOut <= windowDays)
+        .map((p) => ({ daysOut: p.daysOut, cents: metric === 'lowest' ? p.minCents : p.medianCents }))
+        .filter((p) => p.cents != null);
+      if (points.length) out.push({ showId: show.id, label: `${show.name} · ${date}`, name: show.name, date, zone, points });
     }
   }
   return out;
